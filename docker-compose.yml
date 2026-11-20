@@ -11,7 +11,9 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       # Joué automatiquement au premier démarrage (volume vide)
-      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      # Ordre alphabétique : socle commun puis projet A
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+      - ./db/projet_a.sql:/docker-entrypoint-initdb.d/02_projet_a.sql:ro
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     healthcheck:

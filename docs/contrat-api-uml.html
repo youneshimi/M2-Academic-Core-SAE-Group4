@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Contrat API et UML - Projet A</title>
+<style>
+@page { size: A4; margin: 16mm 14mm; }
+:root { --ink:#1f2937; --dim:#6b7280; --line:#e5e7eb; --accent:#1e3a8a; }
+* { box-sizing: border-box; }
+body { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); font-size: 10pt; line-height: 1.45; margin: 0; background:#fff; }
+h1 { font-size: 24pt; color: var(--accent); margin: 0 0 6pt; }
+h2 { font-size: 15pt; color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 3pt; margin: 0 0 10pt; }
+h3 { font-size: 12pt; margin: 14pt 0 6pt; }
+h4 { font-size: 10.5pt; margin: 8pt 0 4pt; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; }
+.cover { height: 250mm; display: flex; flex-direction: column; justify-content: center; }
+.cover .sub { font-size: 13pt; color: var(--dim); margin-bottom: 24pt; }
+.meta { border-collapse: collapse; font-size: 10.5pt; }
+.meta td { padding: 4pt 14pt 4pt 0; }
+.meta td:first-child { color: var(--dim); }
+.status { display:inline-block; background:#fef3c7; color:#92400e; padding:2pt 8pt; border-radius:4pt; font-weight:600; }
+.chapter { break-before: page; }
+.toc li { margin: 3pt 0; }
+table { border-collapse: collapse; width: 100%; margin: 4pt 0 10pt; }
+th, td { border: 1px solid var(--line); padding: 4pt 5pt; vertical-align: top; text-align: left; }
+th { background: #f3f4f6; font-size: 9pt; }
+table.api td { font-size: 8.8pt; }
+tr { break-inside: avoid; }
+.sum { font-weight: 600; margin-top: 2pt; }
+.desc { color: var(--dim); font-size: 8.3pt; margin-top: 2pt; }
+.dim { color: var(--dim); }
+.m { display:inline-block; min-width: 42pt; text-align:center; font-weight:700; font-size: 8pt; padding: 1pt 4pt; border-radius: 3pt; color:#fff; }
+.m-get { background:#047857; } .m-post { background:#1d4ed8; } .m-put { background:#b45309; } .m-delete { background:#b91c1c; }
+.ok { color:#047857; font-weight:600; } .ko { color:#b91c1c; }
+.diagram { break-inside: avoid; margin-bottom: 14pt; }
+.caption { color: var(--dim); margin: 0 0 6pt; }
+pre.mermaid { text-align: center; margin: 0; }
+pre.mermaid svg { max-width: 100%; height: auto; max-height: 225mm; }
+.schema { break-inside: avoid; }
+table.sch td:first-child { width: 28%; } table.sch td:nth-child(2) { width: 32%; }
+ul { margin: 4pt 0; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+</head><body>
+
+<section class=cover>
+  <h1>Contrat d'API et diagrammes UML</h1>
+  <div class=sub>Projet A — Répartition des services d'enseignement</div>
+  <table class=meta>
+    <tr><td>Formation</td><td>M2 DFS &amp; DE — Università di Corsica</td></tr>
+    <tr><td>Groupe</td><td>Groupe 4 (agentique, projet A)</td></tr>
+    <tr><td>Référent data (DE)</td><td>Mhand</td></tr>
+    <tr><td>Référent API (DFS)</td><td>Touil</td></tr>
+    <tr><td>Version du contrat</td><td>0.1.0 — 17 chemins, 25 opérations</td></tr>
+    <tr><td>Date</td><td>20/11/2026</td></tr>
+    <tr><td>Statut</td><td><span class=status>PROPOSÉ — à valider avec le groupe 1</span></td></tr>
+    <tr><td>Sources</td><td><code>docs/openapi-projet-A.yaml</code>, <code>db/projet_a.sql</code>, <code>CHANGELOG.md</code> (H-001 à H-005)</td></tr>
+  </table>
+</section>
+
+<section class=chapter>
+  <h2>Sommaire</h2>
+  <ol class=toc>
+    <li>Conventions</li>
+    <li>Diagrammes UML (cas d'utilisation, classes, états, séquences, déploiement)</li>
+    <li>Contrat d'authentification du socle (H-003)</li>
+    <li>Contrat d'API du projet A (H-005)</li>
+    <li>Schémas de données de l'API</li>
+    <li>Codes d'erreur et questions ouvertes</li>
+  </ol>
+  <h2 style="margin-top:18pt">1. Conventions</h2>
+  <ul>
+    <li><b>Authentification</b> : JWT dans l'en-tête <code>Authorization: Bearer &lt;jeton&gt;</code>.</li>
+    <li><b>Rôles</b> : ADMIN, MANAGER, TEACHER, STUDENT. « (soi) » = l'utilisateur n'accède qu'à ses propres données.</li>
+    <li><b>Heures</b> : décimales, en heures réelles. Les HETD sont calculées par l'API (CM × 1,5 ; TD × 1 ; TP × 1).</li>
+    <li><b>Cycle de vie</b> : une affectation est DRAFT puis VALIDATED ; seules les DRAFT sont modifiables.</li>
+    <li><b>Règles métier</b> : dépassement du volume d'une UE = bloquant (409) ; sur-service d'un enseignant = alerte non bloquante.</li>
+    <li><b>Traçabilité</b> : toute écriture sur une affectation est enregistrée dans <code>audit_logs</code>.</li>
+    <li><b>Algorithme</b> : conçu par les humains ; l'application n'appelle jamais de LLM.</li>
+    <li>Dans les tableaux, <code>*</code> = paramètre ou champ obligatoire.</li>
+  </ul>
+</section>
+
+<section class=chapter>
+  <h2>2. Diagrammes UML</h2>
+  <section class=diagram><h3>1. Diagramme de cas d&#x27;utilisation</h3><p class=caption>Acteurs humains et système externe (projet B) ; chaque cas correspond à une ou plusieurs routes.</p><pre class=mermaid>flowchart LR
+    ADMIN[&quot;Administrateur&quot;]
+    MANAGER[&quot;Gestionnaire de scolarité&quot;]
+    TEACHER[&quot;Enseignant&quot;]
+    B[&quot;Projet B (emplois du temps)&quot;]
+
+    subgraph SYS[&quot;Application - Répartition des services&quot;]
+        UC1([&quot;Gérer les utilisateurs et rôles&quot;])
+        UC2([&quot;Gérer les départements&quot;])
+        UC3([&quot;Gérer les profils et quotas enseignants&quot;])
+        UC4([&quot;Saisir ses vœux&quot;])
+        UC5([&quot;Accepter ou refuser les vœux&quot;])
+        UC6([&quot;Affecter manuellement&quot;])
+        UC7([&quot;Lancer l&#x27;algorithme de répartition&quot;])
+        UC8([&quot;Consulter la couverture des UE&quot;])
+        UC9([&quot;Valider la répartition&quot;])
+        UC10([&quot;Annuler une validation&quot;])
+        UC11([&quot;Consulter son bilan de service&quot;])
+        UC12([&quot;Lire les affectations validées&quot;])
+    end
+
+    ADMIN --- UC1
+    ADMIN --- UC2
+    ADMIN --- UC10
+    MANAGER --- UC3
+    MANAGER --- UC5
+    MANAGER --- UC6
+    MANAGER --- UC7
+    MANAGER --- UC8
+    MANAGER --- UC9
+    TEACHER --- UC4
+    TEACHER --- UC11
+    B --- UC12</pre></section>
+<section class=diagram><h3>2. Diagramme de classes (modèle de données du projet A)</h3><p class=caption>Tables du projet A (db/projet_a.sql) et tables du socle auxquelles elles se rattachent.</p><pre class=mermaid>erDiagram
+    departments ||--o{ programs : regroupe
+    departments ||--o{ teacher_profiles : rattache
+    users ||--o| teacher_profiles : &quot;a un profil&quot;
+    programs ||--o{ subjects : contient
+    semesters ||--o{ subjects : planifie
+    academic_years ||--o{ semesters : decoupe
+    academic_years ||--o{ groups : &quot;groupes de l&#x27;année&quot;
+    subjects ||--o{ subject_volumes : &quot;volumes CM/TD/TP&quot;
+    session_types ||--o{ subject_volumes : type
+    users ||--o{ teacher_wishes : formule
+    subject_volumes ||--o{ teacher_wishes : concerne
+    users ||--o{ service_assignments : &quot;est affecté&quot;
+    subject_volumes ||--o{ service_assignments : couvre
+    groups |o--o{ service_assignments : &quot;pour le groupe&quot;
+    assignment_runs |o--o{ service_assignments : produit
+    academic_years ||--o{ assignment_runs : &quot;exécutions&quot;
+
+    departments {
+        int id PK
+        varchar code UK
+        varchar name
+    }
+    teacher_profiles {
+        int user_id PK,FK
+        int department_id FK
+        varchar status &quot;PR MCF PRAG PRCE ATER DOCTORANT VACATAIRE&quot;
+        numeric reference_hours &quot;HETD, défaut 192&quot;
+        numeric max_extra_hours
+        timestamptz updated_at
+    }
+    session_types {
+        int id PK
+        varchar code &quot;CM TD TP EXAM&quot;
+        numeric hetd_coefficient &quot;CM 1.5, TD 1, TP 1&quot;
+    }
+    subject_volumes {
+        int id PK
+        int subject_id FK
+        int session_type_id FK
+        numeric planned_hours &quot;par groupe&quot;
+    }
+    teacher_wishes {
+        int id PK
+        int teacher_id FK
+        int subject_volume_id FK
+        numeric requested_hours
+        smallint priority &quot;1 fort, 3 faible&quot;
+        varchar status &quot;PENDING ACCEPTED REJECTED&quot;
+    }
+    service_assignments {
+        int id PK
+        int teacher_id FK
+        int subject_volume_id FK
+        int group_id FK &quot;NULL pour un CM&quot;
+        numeric assigned_hours
+        varchar status &quot;DRAFT VALIDATED&quot;
+        varchar source &quot;MANUAL ALGORITHM&quot;
+        int run_id FK
+        int validated_by FK
+        timestamptz validated_at
+    }
+    assignment_runs {
+        int id PK
+        int academic_year_id FK
+        varchar algorithm &quot;GREEDY MIN_COST_FLOW SIMULATED_ANNEALING&quot;
+        varchar algorithm_version
+        jsonb params
+        numeric score
+        int duration_ms
+        numeric uncovered_hours
+        boolean dry_run
+    }</pre></section>
+<section class=diagram><h3>3. Diagramme d&#x27;états : affectation</h3><p class=caption>Seules les affectations DRAFT sont modifiables. La validation porte sur une année (et un département).</p><pre class=mermaid>stateDiagram-v2
+    [*] --&gt; DRAFT : POST /assignments (MANUAL)
+    [*] --&gt; DRAFT : POST /assignments/generate (ALGORITHM)
+    DRAFT --&gt; DRAFT : PUT /assignments/id
+    DRAFT --&gt; [*] : DELETE /assignments/id
+    DRAFT --&gt; VALIDATED : POST /assignments/validate (toutes les heures couvertes)
+    VALIDATED --&gt; DRAFT : POST /assignments/unvalidate (ADMIN)
+    VALIDATED --&gt; VALIDATED : lu par le projet B</pre></section>
+<section class=diagram><h3>4. Diagramme d&#x27;états : vœu</h3><p class=caption>Un vœu n&#x27;est modifiable ou supprimable par son auteur que tant qu&#x27;il est PENDING.</p><pre class=mermaid>stateDiagram-v2
+    [*] --&gt; PENDING : POST /wishes (TEACHER)
+    PENDING --&gt; PENDING : PUT /wishes/id (auteur)
+    PENDING --&gt; [*] : DELETE /wishes/id (auteur)
+    PENDING --&gt; ACCEPTED : PUT /wishes/id/status (MANAGER)
+    PENDING --&gt; REJECTED : PUT /wishes/id/status (MANAGER)</pre></section>
+<section class=diagram><h3>5. Diagramme de séquence : authentification</h3><p class=caption>Jeton d&#x27;accès court (15 min) et jeton de renouvellement révocable (7 jours).</p><pre class=mermaid>sequenceDiagram
+    actor U as Utilisateur
+    participant F as Front
+    participant A as API FastAPI
+    participant D as PostgreSQL
+    U-&gt;&gt;F: email + mot de passe
+    F-&gt;&gt;A: POST /auth/login
+    A-&gt;&gt;D: SELECT users + user_roles
+    alt identifiants invalides ou compte inactif
+        A--&gt;&gt;F: 401
+    else
+        A--&gt;&gt;F: 200 access_token (15 min) + refresh_token (7 j)
+    end
+    F-&gt;&gt;A: GET /assignments (Authorization Bearer)
+    A--&gt;&gt;F: 200
+    Note over F,A: le jeton d&#x27;accès expire
+    F-&gt;&gt;A: POST /auth/refresh
+    A--&gt;&gt;F: 200 nouveau access_token
+    U-&gt;&gt;F: Déconnexion
+    F-&gt;&gt;A: POST /auth/logout
+    A-&gt;&gt;D: révoque le refresh_token
+    A--&gt;&gt;F: 204</pre></section>
+<section class=diagram><h3>6. Diagramme de séquence : affectation manuelle</h3><p class=caption>Dépassement du volume de l&#x27;UE : bloquant (409). Sur-service de l&#x27;enseignant : alerte non bloquante.</p><pre class=mermaid>sequenceDiagram
+    actor M as Gestionnaire
+    participant F as Front
+    participant A as API FastAPI
+    participant D as PostgreSQL
+    M-&gt;&gt;F: choisit enseignant, volume, groupe, heures
+    F-&gt;&gt;A: POST /assignments (JWT)
+    A-&gt;&gt;A: vérifie le jeton et le rôle MANAGER
+    alt rôle insuffisant
+        A--&gt;&gt;F: 403
+    end
+    A-&gt;&gt;D: BEGIN, verrouille le volume (SELECT FOR UPDATE)
+    A-&gt;&gt;D: heures restantes via v_subject_coverage
+    alt heures demandées supérieures au restant
+        A-&gt;&gt;D: ROLLBACK
+        A--&gt;&gt;F: 409 VOLUME_EXCEEDED
+    else année déjà validée
+        A--&gt;&gt;F: 409 YEAR_VALIDATED
+    else
+        A-&gt;&gt;D: INSERT service_assignments (DRAFT, MANUAL)
+        A-&gt;&gt;D: INSERT audit_logs
+        A-&gt;&gt;D: COMMIT
+        A-&gt;&gt;D: bilan via v_teacher_service
+        A--&gt;&gt;F: 201 + warnings (TEACHER_OVER_SERVICE si sur-service)
+    end</pre></section>
+<section class=diagram><h3>7. Diagramme de séquence : génération automatique</h3><p class=caption>Algorithme conçu par les humains, sans appel à un LLM. Chaque exécution est tracée (historique et métriques).</p><pre class=mermaid>sequenceDiagram
+    actor M as Gestionnaire
+    participant A as API FastAPI
+    participant G as Algorithme de répartition
+    participant D as PostgreSQL
+    M-&gt;&gt;A: POST /assignments/generate (année, algorithme, params, dry_run)
+    A-&gt;&gt;D: lit volumes, groupes, vœux, profils, affectations MANUAL
+    A-&gt;&gt;G: problème (offre = enseignants, demande = volumes x groupes)
+    G--&gt;&gt;A: proposition, score, heures non couvertes
+    A-&gt;&gt;D: INSERT assignment_runs (durée, score, version)
+    alt dry_run = true
+        A--&gt;&gt;M: 200 proposition (rien n&#x27;est écrit)
+    else dry_run = false
+        A-&gt;&gt;D: DELETE affectations DRAFT ALGORITHM du périmètre
+        A-&gt;&gt;D: INSERT affectations DRAFT ALGORITHM (run_id)
+        A--&gt;&gt;M: 200 proposition enregistrée
+    end</pre></section>
+<section class=diagram><h3>8. Diagramme de séquence : validation et lecture par le projet B</h3><p class=caption>La validation fige la répartition ; le projet B ne lit que les affectations VALIDATED.</p><pre class=mermaid>sequenceDiagram
+    actor M as Gestionnaire
+    participant A as API projet A
+    participant D as PostgreSQL
+    participant B as Projet B
+    M-&gt;&gt;A: POST /assignments/validate (academic_year_id)
+    A-&gt;&gt;D: heures restantes via v_subject_coverage
+    alt heures non couvertes
+        A--&gt;&gt;M: 409 UNCOVERED_HOURS
+    else
+        A-&gt;&gt;D: UPDATE DRAFT vers VALIDATED (validated_by, validated_at)
+        A--&gt;&gt;M: 200 validated_count
+    end
+    B-&gt;&gt;A: GET /assignments?status=VALIDATED
+    A--&gt;&gt;B: 200 affectations (enseignant, volume, groupe, heures)</pre></section>
+<section class=diagram><h3>9. Diagramme de déploiement</h3><p class=caption>L&#x27;application n&#x27;appelle jamais de LLM. L&#x27;orchestrateur agentique est un outil de développement, hors application.</p><pre class=mermaid>flowchart LR
+    subgraph POSTE[&quot;Poste utilisateur&quot;]
+        NAV[&quot;Navigateur&quot;]
+    end
+    subgraph DOCKER[&quot;Docker Compose&quot;]
+        FRONT[&quot;frontend : React 19, Vite, TS, Tailwind 4 (5173)&quot;]
+        API[&quot;backend : FastAPI + psycopg3 (8000)&quot;]
+        DB[(&quot;db : PostgreSQL 16 (5432)&quot;)]
+    end
+    BPROJ[&quot;Projet B (emplois du temps)&quot;]
+    NAV --&gt; FRONT
+    FRONT --&gt;|&quot;HTTP JSON + JWT&quot;| API
+    API --&gt;|&quot;SQL&quot;| DB
+    BPROJ --&gt;|&quot;GET /assignments?status=VALIDATED&quot;| API
+
+    subgraph DEV[&quot;Outillage de développement (groupe agentique, hors application)&quot;]
+        AIDER[&quot;Aider (laptop)&quot;]
+        LLM[&quot;LM Studio Qwen 3.5 9B (RTX 3070, Tailscale) ou Kaggle&quot;]
+        AIDER --&gt;|&quot;API compatible OpenAI&quot;| LLM
+    end
+    AIDER -.-&gt;|&quot;modifie le code&quot;| API</pre></section>
+</section>
+
+<section class=chapter>
+  <h2>3. Contrat d'authentification du socle (H-003)</h2>
+  <p>Commun aux 4 groupes. Jeton d'accès valable 15 minutes, jeton de renouvellement valable 7 jours et révocable.</p>
+  <table class=api><thead><tr><th>Méthode</th><th>Route</th><th>Rôles</th><th>Description</th><th>Réponses</th></tr></thead><tbody><tr><td><span class='m m-post'>POST</span></td><td><code>/auth/login</code></td><td>Public</td><td>Vérifie email + mot de passe, renvoie access_token (15 min) et refresh_token (7 jours)</td><td>200, 401, 422</td></tr><tr><td><span class='m m-post'>POST</span></td><td><code>/auth/refresh</code></td><td>Public (refresh_token)</td><td>Renouvelle le jeton d&#x27;accès</td><td>200, 401</td></tr><tr><td><span class='m m-post'>POST</span></td><td><code>/auth/logout</code></td><td>Authentifié</td><td>Révoque le refresh_token</td><td>204, 401</td></tr><tr><td><span class='m m-get'>GET</span></td><td><code>/users/me</code></td><td>Authentifié</td><td>Infos et rôles de l&#x27;utilisateur connecté</td><td>200, 401</td></tr><tr><td><span class='m m-get'>GET</span></td><td><code>/users</code></td><td>ADMIN</td><td>Liste des utilisateurs</td><td>200, 401, 403</td></tr><tr><td><span class='m m-post'>POST</span></td><td><code>/users</code></td><td>ADMIN</td><td>Créer un utilisateur</td><td>201, 401, 403, 409, 422</td></tr><tr><td><span class='m m-get'>GET</span></td><td><code>/users/{user_id}</code></td><td>ADMIN</td><td>Détail d&#x27;un utilisateur</td><td>200, 401, 403, 404</td></tr><tr><td><span class='m m-put'>PUT</span></td><td><code>/users/{user_id}</code></td><td>ADMIN</td><td>Modifier un utilisateur</td><td>200, 401, 403, 404, 422</td></tr><tr><td><span class='m m-delete'>DELETE</span></td><td><code>/users/{user_id}</code></td><td>ADMIN</td><td>Supprimer (ou désactiver) un utilisateur</td><td>204, 401, 403, 404</td></tr><tr><td><span class='m m-put'>PUT</span></td><td><code>/users/{user_id}/roles</code></td><td>ADMIN</td><td>Remplacer les rôles d&#x27;un utilisateur</td><td>200, 401, 403, 404, 422</td></tr><tr><td><span class='m m-get'>GET</span></td><td><code>/roles</code></td><td>ADMIN, MANAGER</td><td>Liste des rôles (ADMIN, MANAGER, TEACHER, STUDENT)</td><td>200, 401, 403</td></tr></tbody></table>
+</section>
+
+<section class=chapter>
+  <h2>4. Contrat d'API du projet A (H-005)</h2>
+  <h3>Départements</h3>
+<table class=api><thead><tr><th>Méthode</th><th>Route</th><th>Rôles</th><th>Paramètres</th><th>Corps</th><th>Réponses</th></tr></thead><tbody>
+<tr><td><span class='m m-get'>GET</span></td><td><code>/departments</code><div class=sum>Liste des départements</div></td><td>ADMIN, MANAGER, TEACHER, STUDENT</td><td>—</td><td><code>—</code></td><td><span class='ok'>200</span> <span class='ko'>401</span></td></tr>
+<tr><td><span class='m m-post'>POST</span></td><td><code>/departments</code><div class=sum>Créer un département</div></td><td>ADMIN</td><td>—</td><td><code>DepartmentInput</code></td><td><span class='ok'>201</span> <span class='ko'>401</span> <span class='ko'>403</span> <span class='ko'>409</span> <span class='ko'>422</span></td></tr>
+<tr><td><span class='m m-get'>GET</span></td><td><code>/departments/{id}</code><div class=sum>Détail d&#x27;un département</div></td><td>ADMIN, MANAGER, TEACHER, STUDENT</td><td><code>id*</code> <span class=dim>(path)</span></td><td><code>—</code></td><td><span class='ok'>200</span> <span class='ko'>401</span> <span class='ko'>404</span></td></tr>
+<tr><td><span class='m m-put'>PUT</span></td><td><code>/departments/{id}</code><div class=sum>Modifier un département</div></td><td>ADMIN</td><td><code>id*</code> <span class=dim>(path)</span></td><td><code>DepartmentInput</code></td><td><span class='ok'>200</span> <span class='ko'>401</span> <span class='ko'>403</span> <span class='ko'>404</span> <span class='ko'>409</span> <span class='ko'>422</span></td></tr>
+<tr><td><span class='m m-delete'>DELETE</span></td><td><code>/departments/{id}</code><div class=sum>Supprimer un département</div></td><td>ADMIN</td><td><code>id*</code> <span class=dim>(path)</span></td><td><code>—</code></td><td><span class='ok'>204</span> <span class='ko'>401</span> <span class='ko'>403</span> <span class='ko'>404</span></td></tr>
+</tbody></table>
+<h3>Enseignants</h3>
+<table class=api><thead><tr><th>Méthode</th><th>Route</th><th>Rôles</th><th>Paramètres</th><th>Corps</th><th>Réponses</th></tr></thead><tbody>
+<tr><td><span class='m m-get'>GET</span></td><td><code>/teachers</code><div class=sum>Liste des enseignants avec statut et quota</div><div class=desc>Utilisateurs ayant le rôle TEACHER, avec leur profil s&#x27;il existe.</div></td><td>ADMIN, MANAGER</td><td><code>department_id</code> <span class=dim>(query)</span><br><code>status</code> <span class=dim>(query)</span></td><td><code>—</code></td><td><span class='ok'>200</span> <span class='ko'>401</span> <span class='ko'>403</span></td></tr>
+<tr><td><span class='m m-get'>GET</span></td><td><code>/teachers/{user_id}/profile</code><div class=sum>Profil d&#x27;un enseignant</div></td><td>ADMIN, MANAGER, TEACHER (soi)</td><td><code>user_id*</code> <span class=dim>(path)</span></td><td><code>—</code></td><td><span class='ok'>200</span> <span class='ko'>401</span> <span class='ko'>403</span> <span class='ko'>404</span></td></tr>
+<tr><td><span class='m m-put'>PUT</span></td><td><code>/teachers/{user_id}/profile</code><div class=sum>Créer ou modifier le profil (upsert)</div><div class=desc>L&#x27;utilisateur doit avoir le rôle TEACHER, sinon 422.</div></td><td>ADMIN, MANAGER</td><td><code>user_id*</code> <span class=dim>(path)</span></td><td><code>TeacherProfileInput</code></td><td><span class='ok'>200</span> <span class='ok'>201</span> <span class='ko'>401</span> <span class='ko'>403</span> <span class='ko'>404</span> <span class='ko'>422</span></td></tr>
+<tr><td><span class='m m-get'>GET</span></td><td><code>/teachers/{user_id}/service</code><div class=sum>Bilan de service d&#x27;un enseignant pour une année</div><div class=desc>Calculé à partir de la vue `v_teacher_service`.</div></td><td>ADMIN, MANAGER, TEACHER (soi)</td><td><code>user_id*</code> <span class=dim>(path)</span><br><code>academic_year_id*</code> <span class=dim>(query)</span></td><td><code>—</code></td><td><span class='ok'>200</span> <span class='ko'>401</span> <span class='ko'>403</span> <span class='ko'>404</span></td></tr>
+</tbody></table>
+<h3>Vœux</h3>
+<table class=api><thead><tr><th>Méthode</th><th>Route</th><th>Rôles</th><th>Paramètres</th><th>Corps</th><th>Réponses</th></tr></thead><tbody>
+<tr><td><span class='m m-get'>GET</span></td><td><code>/wishes</code><div class=sum>Liste des vœux</div><div class=desc>Un TEACHER ne voit que ses propres vœux (le filtre teacher_id est ignoré).</div></td><td>ADMIN, MANAGER, TEACHER (soi)</td><td><code>academic_year_id</code> <span class=dim>(query)</span><br><code>teacher_id</code> <span class=dim>(query)</span><br><code>subject_id</code> <span class=dim>(query)</span><br><code>status</code> <span class=dim>(query)</span></td><td><code>—</code></td><td><span class='ok'>200</span> <span class='ko'>401</span></td></tr>
+<tr><td><span class='m m-post'>POST</span></td><td><code>/wishes</code><div class=sum>Saisir un vœu</div><div class=desc>Le vœu est créé pour l&#x27;utilisateur connecté, au statut PENDING.</div></td><td>TEACHER (soi)</td><td>—</td><td><code>WishInput</code></td><td><span class='ok'>201</span> <span class='ko'>401</span> <span class='ko'>403</span> <span class='ko'>409</span> <span class='ko'>422</span></td></tr>
+<tr><td><span class='m m-put'>PUT</span></td><td><code>/wishes/{id}</code><div class=sum>Modifier un vœu</div><div class=desc>Seulement par son auteur et tant que le vœu est PENDING, sinon 409.</div></td><td>TEACHER (soi)</td><td><code>id*</code> <span class=dim>(path)</span></td><td><code>WishInput</code></td><td><span class='ok'>200</span> <span class='ko'>401</span> <span class='ko'>403</span> <span class='ko'>404</span> <span class='ko'>409</span> <span class='ko'>422</span></td></tr>
+<tr><td><span class='m m-delete'>DELETE</span></td><td><code>/wishes/{id}</code><div class=sum>Supprimer un vœu</div><div class=desc>Seulement par son auteur et tant que le vœu est PENDING, sinon 409.</div></td><td>TEACHER (soi)</td><td><code>id*</code> <span class=dim>(path)</span></td><td><code>—</code></td><td><span class='ok'>204</span> <span class='ko'>401</span> <span class='ko'>403</span> <span class='ko'>404</span> <span class='ko'>409</span></td></tr>
+<tr><td><span class='m m-put'>PUT</span></td><td><code>/wishes/{id}/status</code><div class=sum>Accepter ou refuser un vœu</div></td><td>MANAGER</td><td><code>id*</code> <span class=dim>(path)</span></td><td><code>object</code></td><td><span class='ok'>200</span> <span class='ko'>401</span> <span class='ko'>403</span> <span class='ko'>404</span> <span class='ko'>422</span></td></tr>
+</tbody></table>
+<h3>Affectations</h3>
+<table class=api><thead><tr><th>Méthode</th><th>Route</th><th>Rôles</th><th>Paramètres</th><th>Corps</th><th>Réponses</th></tr></thead><tbody>
+<tr><td><span class='m m-get'>GET</span></td><td><code>/assignments</code><div class=sum>Liste des affectations</div><div class=desc>Un TEACHER ne voit que ses propres affectations.<br>Le projet B lit les affectations validées : `GET /assignments?status=VALIDATED`.</div></td><td>ADMIN, MANAGER, TEACHER (soi)</td><td><code>academic_year_id</code> <span class=dim>(query)</span><br><code>department_id</code> <span class=dim>(query)</span><br><code>teacher_id</code> <span class=dim>(query)</span><br><code>subject_id</code> <span class=dim>(query)</span><br><code>group_id</code> <span class=dim>(query)</span><br><code>status</code> <span class=dim>(query)</span></td><td><code>—</code></td><td><span class='ok'>200</span> <span class='ko'>401</span></td></tr>
+<tr><td><span class='m m-post'>POST</span></td><td><code>/assignments</code><div class=sum>Affecter manuellement un enseignant</div><div class=desc>Règles :<br>- **409** si l&#x27;affectation fait dépasser les heures à couvrir du volume (bloquant).<br>- **201 + warnings** si l&#x27;enseignant passe en sur-service (non bloquant).<br>- **409** si l&#x27;année est déjà validée.<br>Création au statut DRAFT, source MANUAL.<br>Trace dans `audit_logs` : `entity = &#x27;service_assignments&#x27;`, `entity_id` = id de l&#x27;affectation,<br>`actor_user_id` = utilisateur connecté (idem pour PUT et DELETE).</div></td><td>MANAGER</td><td>—</td><td><code>AssignmentInput</code></td><td><span class='ok'>201</span> <span class='ko'>401</span> <span class='ko'>403</span> <span class='ko'>404</span> <span class='ko'>409</span> <span class='ko'>422</span></td></tr>
+<tr><td><span class='m m-put'>PUT</span></td><td><code>/assignments/{id}</code><div class=sum>Modifier une affectation</div><div class=desc>Seulement au statut DRAFT, sinon 409. Mêmes règles de quotas que la création.</div></td><td>MANAGER</td><td><code>id*</code> <span class=dim>(path)</span></td><td><code>AssignmentInput</code></td><td><span class='ok'>200</span> <span class='ko'>401</span> <span class='ko'>403</span> <span class='ko'>404</span> <span class='ko'>409</span> <span class='ko'>422</span></td></tr>
+<tr><td><span class='m m-delete'>DELETE</span></td><td><code>/assignments/{id}</code><div class=sum>Supprimer une affectation</div><div class=desc>Seulement au statut DRAFT, sinon 409.</div></td><td>MANAGER</td><td><code>id*</code> <span class=dim>(path)</span></td><td><code>—</code></td><td><span class='ok'>204</span> <span class='ko'>401</span> <span class='ko'>403</span> <span class='ko'>404</span> <span class='ko'>409</span></td></tr>
+<tr><td><span class='m m-post'>POST</span></td><td><code>/assignments/validate</code><div class=sum>Valider la répartition d&#x27;une année</div><div class=desc>Passe toutes les affectations DRAFT du périmètre en VALIDATED.<br>**409** s&#x27;il reste des heures non couvertes (question ouverte : bloquant ou avertissement ?).</div></td><td>MANAGER</td><td>—</td><td><code>Scope</code></td><td><span class='ok'>200</span> <span class='ko'>401</span> <span class='ko'>403</span> <span class='ko'>409</span> <span class='ko'>422</span></td></tr>
+<tr><td><span class='m m-post'>POST</span></td><td><code>/assignments/unvalidate</code><div class=sum>Annuler la validation (retour en DRAFT)</div></td><td>ADMIN</td><td>—</td><td><code>Scope</code></td><td><span class='ok'>200</span> <span class='ko'>401</span> <span class='ko'>403</span> <span class='ko'>422</span></td></tr>
+</tbody></table>
+<h3>Couverture</h3>
+<table class=api><thead><tr><th>Méthode</th><th>Route</th><th>Rôles</th><th>Paramètres</th><th>Corps</th><th>Réponses</th></tr></thead><tbody>
+<tr><td><span class='m m-get'>GET</span></td><td><code>/subjects/{id}/coverage</code><div class=sum>Couverture d&#x27;une UE (par type de séance)</div><div class=desc>Calculé à partir de la vue `v_subject_coverage`.</div></td><td>ADMIN, MANAGER</td><td><code>id*</code> <span class=dim>(path)</span></td><td><code>—</code></td><td><span class='ok'>200</span> <span class='ko'>401</span> <span class='ko'>403</span> <span class='ko'>404</span></td></tr>
+<tr><td><span class='m m-get'>GET</span></td><td><code>/coverage</code><div class=sum>Couverture de toutes les UE d&#x27;une année</div></td><td>ADMIN, MANAGER</td><td><code>academic_year_id*</code> <span class=dim>(query)</span><br><code>department_id</code> <span class=dim>(query)</span><br><code>only_uncovered</code> <span class=dim>(query)</span></td><td><code>—</code></td><td><span class='ok'>200</span> <span class='ko'>401</span> <span class='ko'>403</span></td></tr>
+</tbody></table>
+<h3>Algorithme</h3>
+<table class=api><thead><tr><th>Méthode</th><th>Route</th><th>Rôles</th><th>Paramètres</th><th>Corps</th><th>Réponses</th></tr></thead><tbody>
+<tr><td><span class='m m-post'>POST</span></td><td><code>/assignments/generate</code><div class=sum>Lancer l&#x27;algorithme de répartition automatique</div><div class=desc>Algorithme conçu par les humains (aucun appel à un LLM).<br>- `dry_run = true` : calcule et renvoie la proposition sans rien écrire.<br>- `dry_run = false` : remplace les affectations DRAFT de source ALGORITHM du périmètre<br>  par la proposition (les affectations MANUAL sont conservées et prises en compte).<br>Chaque appel crée une entrée dans `assignment_runs`.</div></td><td>MANAGER</td><td>—</td><td><code>GenerateInput</code></td><td><span class='ok'>200</span> <span class='ko'>401</span> <span class='ko'>403</span> <span class='ko'>409</span> <span class='ko'>422</span></td></tr>
+<tr><td><span class='m m-get'>GET</span></td><td><code>/assignments/runs</code><div class=sum>Historique des exécutions de l&#x27;algorithme</div></td><td>ADMIN, MANAGER</td><td><code>academic_year_id</code> <span class=dim>(query)</span><br><code>algorithm</code> <span class=dim>(query)</span></td><td><code>—</code></td><td><span class='ok'>200</span> <span class='ko'>401</span> <span class='ko'>403</span></td></tr>
+<tr><td><span class='m m-get'>GET</span></td><td><code>/assignments/runs/{id}</code><div class=sum>Détail d&#x27;une exécution</div></td><td>ADMIN, MANAGER</td><td><code>id*</code> <span class=dim>(path)</span></td><td><code>—</code></td><td><span class='ok'>200</span> <span class='ko'>401</span> <span class='ko'>403</span> <span class='ko'>404</span></td></tr>
+</tbody></table>
+</section>
+
+<section class=chapter>
+  <h2>5. Schémas de données de l'API</h2>
+  <div class=schema><h4>Error</h4><table class=sch><thead><tr><th>Champ</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>code</code>*</td><td><code>string</code></td><td>Code stable, utilisable par les tests</td></tr><tr><td><code>message</code>*</td><td><code>string</code></td><td></td></tr><tr><td><code>details</code></td><td><code>object</code></td><td></td></tr></tbody></table></div>
+<div class=schema><h4>Warning</h4><table class=sch><thead><tr><th>Champ</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>code</code>*</td><td><code>string</code></td><td></td></tr><tr><td><code>message</code>*</td><td><code>string</code></td><td></td></tr></tbody></table></div>
+<div class=schema><h4>DepartmentInput</h4><table class=sch><thead><tr><th>Champ</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>code</code>*</td><td><code>string</code></td><td></td></tr><tr><td><code>name</code>*</td><td><code>string</code></td><td></td></tr></tbody></table></div>
+<div class=schema><h4>Department</h4><table class=sch><thead><tr><th>Champ</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>code</code>*</td><td><code>string</code></td><td></td></tr><tr><td><code>name</code>*</td><td><code>string</code></td><td></td></tr></tbody></table></div>
+<div class=schema><h4>TeacherStatus</h4><p><code>string : PR, MCF, PRAG, PRCE, ATER, DOCTORANT, VACATAIRE</code></p></div>
+<div class=schema><h4>TeacherProfileInput</h4><table class=sch><thead><tr><th>Champ</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>department_id</code></td><td><code>integer | null</code></td><td></td></tr><tr><td><code>status</code>*</td><td><code>TeacherStatus</code></td><td></td></tr><tr><td><code>reference_hours</code></td><td><code>number</code></td><td>En HETD</td></tr><tr><td><code>max_extra_hours</code></td><td><code>number</code></td><td></td></tr></tbody></table></div>
+<div class=schema><h4>TeacherProfile</h4><table class=sch><thead><tr><th>Champ</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>user_id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>updated_at</code></td><td><code>string</code></td><td></td></tr><tr><td><code>department_id</code></td><td><code>integer | null</code></td><td></td></tr><tr><td><code>status</code>*</td><td><code>TeacherStatus</code></td><td></td></tr><tr><td><code>reference_hours</code></td><td><code>number</code></td><td>En HETD</td></tr><tr><td><code>max_extra_hours</code></td><td><code>number</code></td><td></td></tr></tbody></table></div>
+<div class=schema><h4>Teacher</h4><table class=sch><thead><tr><th>Champ</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>user_id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>last_name</code>*</td><td><code>string</code></td><td></td></tr><tr><td><code>first_name</code>*</td><td><code>string</code></td><td></td></tr><tr><td><code>email</code>*</td><td><code>string</code></td><td></td></tr><tr><td><code>profile</code></td><td><code>TeacherProfile | null</code></td><td></td></tr></tbody></table></div>
+<div class=schema><h4>ServiceSummary</h4><table class=sch><thead><tr><th>Champ</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>teacher_id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>academic_year_id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>reference_hours</code>*</td><td><code>number</code></td><td></td></tr><tr><td><code>max_extra_hours</code></td><td><code>number</code></td><td></td></tr><tr><td><code>assigned_hours</code>*</td><td><code>number</code></td><td>Heures réelles affectées</td></tr><tr><td><code>hetd_hours</code>*</td><td><code>number</code></td><td>Somme heures × coefficient HETD</td></tr><tr><td><code>delta_hours</code>*</td><td><code>number</code></td><td>hetd_hours − reference_hours</td></tr><tr><td><code>service_status</code>*</td><td><code>string : UNDER, OK, OVER</code></td><td></td></tr><tr><td><code>by_session_type</code></td><td><code>array&lt;object&gt;</code></td><td></td></tr></tbody></table></div>
+<div class=schema><h4>WishStatus</h4><p><code>string : PENDING, ACCEPTED, REJECTED</code></p></div>
+<div class=schema><h4>WishInput</h4><table class=sch><thead><tr><th>Champ</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>subject_volume_id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>requested_hours</code>*</td><td><code>number</code></td><td></td></tr><tr><td><code>priority</code></td><td><code>integer</code></td><td>1 = fort, 3 = faible</td></tr><tr><td><code>comment</code></td><td><code>string | null</code></td><td></td></tr></tbody></table></div>
+<div class=schema><h4>Wish</h4><table class=sch><thead><tr><th>Champ</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>teacher_id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>status</code>*</td><td><code>WishStatus</code></td><td></td></tr><tr><td><code>created_at</code></td><td><code>string</code></td><td></td></tr><tr><td><code>updated_at</code></td><td><code>string</code></td><td></td></tr><tr><td><code>subject_volume_id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>requested_hours</code>*</td><td><code>number</code></td><td></td></tr><tr><td><code>priority</code></td><td><code>integer</code></td><td>1 = fort, 3 = faible</td></tr><tr><td><code>comment</code></td><td><code>string | null</code></td><td></td></tr></tbody></table></div>
+<div class=schema><h4>AssignmentStatus</h4><p><code>string : DRAFT, VALIDATED</code></p></div>
+<div class=schema><h4>AssignmentInput</h4><table class=sch><thead><tr><th>Champ</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>teacher_id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>subject_volume_id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>group_id</code></td><td><code>integer | null</code></td><td>NULL pour un CM en promo entière ; requis pour un TD/TP</td></tr><tr><td><code>assigned_hours</code>*</td><td><code>number</code></td><td></td></tr></tbody></table></div>
+<div class=schema><h4>Assignment</h4><table class=sch><thead><tr><th>Champ</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>status</code>*</td><td><code>AssignmentStatus</code></td><td></td></tr><tr><td><code>source</code>*</td><td><code>string : MANUAL, ALGORITHM</code></td><td></td></tr><tr><td><code>run_id</code></td><td><code>integer | null</code></td><td></td></tr><tr><td><code>hetd_hours</code></td><td><code>number</code></td><td></td></tr><tr><td><code>created_by</code></td><td><code>integer | null</code></td><td></td></tr><tr><td><code>created_at</code></td><td><code>string</code></td><td></td></tr><tr><td><code>validated_by</code></td><td><code>integer | null</code></td><td></td></tr><tr><td><code>validated_at</code></td><td><code>string | null</code></td><td></td></tr><tr><td><code>teacher_id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>subject_volume_id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>group_id</code></td><td><code>integer | null</code></td><td>NULL pour un CM en promo entière ; requis pour un TD/TP</td></tr><tr><td><code>assigned_hours</code>*</td><td><code>number</code></td><td></td></tr></tbody></table></div>
+<div class=schema><h4>AssignmentWithWarnings</h4><table class=sch><thead><tr><th>Champ</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>status</code>*</td><td><code>AssignmentStatus</code></td><td></td></tr><tr><td><code>source</code>*</td><td><code>string : MANUAL, ALGORITHM</code></td><td></td></tr><tr><td><code>run_id</code></td><td><code>integer | null</code></td><td></td></tr><tr><td><code>hetd_hours</code></td><td><code>number</code></td><td></td></tr><tr><td><code>created_by</code></td><td><code>integer | null</code></td><td></td></tr><tr><td><code>created_at</code></td><td><code>string</code></td><td></td></tr><tr><td><code>validated_by</code></td><td><code>integer | null</code></td><td></td></tr><tr><td><code>validated_at</code></td><td><code>string | null</code></td><td></td></tr><tr><td><code>teacher_id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>subject_volume_id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>group_id</code></td><td><code>integer | null</code></td><td>NULL pour un CM en promo entière ; requis pour un TD/TP</td></tr><tr><td><code>assigned_hours</code>*</td><td><code>number</code></td><td></td></tr><tr><td><code>warnings</code></td><td><code>array&lt;Warning&gt;</code></td><td></td></tr></tbody></table></div>
+<div class=schema><h4>Scope</h4><table class=sch><thead><tr><th>Champ</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>academic_year_id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>department_id</code></td><td><code>integer | null</code></td><td></td></tr></tbody></table></div>
+<div class=schema><h4>Coverage</h4><table class=sch><thead><tr><th>Champ</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>subject_volume_id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>subject_id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>subject_code</code></td><td><code>string</code></td><td></td></tr><tr><td><code>session_type</code>*</td><td><code>string</code></td><td></td></tr><tr><td><code>planned_hours</code></td><td><code>number</code></td><td>Heures prévues pour un groupe</td></tr><tr><td><code>group_count</code></td><td><code>integer</code></td><td></td></tr><tr><td><code>required_hours</code>*</td><td><code>number</code></td><td>planned_hours × group_count</td></tr><tr><td><code>assigned_hours</code>*</td><td><code>number</code></td><td></td></tr><tr><td><code>remaining_hours</code>*</td><td><code>number</code></td><td>required_hours − assigned_hours</td></tr></tbody></table></div>
+<div class=schema><h4>Algorithm</h4><p><code>string : GREEDY, MIN_COST_FLOW, SIMULATED_ANNEALING</code></p></div>
+<div class=schema><h4>GenerateInput</h4><table class=sch><thead><tr><th>Champ</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>academic_year_id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>department_id</code></td><td><code>integer | null</code></td><td></td></tr><tr><td><code>algorithm</code>*</td><td><code>Algorithm</code></td><td></td></tr><tr><td><code>params</code></td><td><code>object</code></td><td>Paramètres propres à l&#x27;algorithme (poids des vœux, graine aléatoire…)</td></tr><tr><td><code>dry_run</code></td><td><code>boolean</code></td><td></td></tr></tbody></table></div>
+<div class=schema><h4>Run</h4><table class=sch><thead><tr><th>Champ</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>academic_year_id</code>*</td><td><code>integer</code></td><td></td></tr><tr><td><code>department_id</code></td><td><code>integer | null</code></td><td></td></tr><tr><td><code>algorithm</code>*</td><td><code>Algorithm</code></td><td></td></tr><tr><td><code>algorithm_version</code></td><td><code>string</code></td><td></td></tr><tr><td><code>params</code></td><td><code>object</code></td><td></td></tr><tr><td><code>score</code></td><td><code>number | null</code></td><td></td></tr><tr><td><code>duration_ms</code></td><td><code>integer | null</code></td><td></td></tr><tr><td><code>uncovered_hours</code></td><td><code>number | null</code></td><td></td></tr><tr><td><code>dry_run</code></td><td><code>boolean</code></td><td></td></tr><tr><td><code>created_by</code></td><td><code>integer | null</code></td><td></td></tr><tr><td><code>created_at</code>*</td><td><code>string</code></td><td></td></tr></tbody></table></div>
+<div class=schema><h4>GenerateResult</h4><table class=sch><thead><tr><th>Champ</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>run</code>*</td><td><code>Run</code></td><td></td></tr><tr><td><code>assignments</code>*</td><td><code>array&lt;AssignmentInput&gt;</code></td><td></td></tr><tr><td><code>warnings</code></td><td><code>array&lt;Warning&gt;</code></td><td></td></tr></tbody></table></div>
+</section>
+
+<section class=chapter>
+  <h2>6. Codes d'erreur et questions ouvertes</h2>
+  <table><thead><tr><th>HTTP</th><th>Signification</th></tr></thead><tbody>
+    <tr><td>400</td><td>Requête mal formée</td></tr>
+    <tr><td>401</td><td>Jeton absent, invalide ou expiré</td></tr>
+    <tr><td>403</td><td>Rôle insuffisant ou accès aux données d'un autre utilisateur</td></tr>
+    <tr><td>404</td><td>Ressource introuvable</td></tr>
+    <tr><td>409</td><td>Conflit avec une règle métier</td></tr>
+    <tr><td>422</td><td>Données invalides</td></tr>
+  </tbody></table>
+  <p>Codes métier stables (champ <code>code</code> du corps d'erreur), utilisés par les tests communs :
+  <code>VOLUME_EXCEEDED</code>, <code>NOT_DRAFT</code>, <code>ALREADY_EXISTS</code>, <code>YEAR_VALIDATED</code>, <code>UNCOVERED_HOURS</code>, et l'avertissement <code>TEACHER_OVER_SERVICE</code>.</p>
+  <h3>Questions ouvertes (à trancher avec le groupe 1)</h3>
+  <ul>
+    <li>Peut-on valider une année s'il reste des heures non couvertes (409 ou simple avertissement) ?</li>
+    <li>Les vœux portent-ils sur l'UE entière ou sur un volume (CM/TD/TP) ? Proposition : sur un volume.</li>
+    <li>Faut-il une date limite de saisie des vœux (<code>academic_years.wish_deadline</code>) ?</li>
+    <li>Un TD/TP se répète-t-il pour chaque groupe du même type ? (hypothèse de <code>v_subject_coverage</code>)</li>
+    <li>Le projet B lit-il <code>GET /assignments?status=VALIDATED</code> ?</li>
+  </ul>
+</section>
+
+<script>
+  mermaid.initialize({ startOnLoad: false, theme: "neutral", securityLevel: "loose",
+    flowchart: { useMaxWidth: true }, sequence: { useMaxWidth: true }, er: { useMaxWidth: true } });
+  mermaid.run().then(() => document.body.setAttribute("data-rendered", "1"))
+               .catch(err => { document.body.setAttribute("data-rendered", "error"); console.error(err); });
+</script>
+</body></html>

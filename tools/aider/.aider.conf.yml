@@ -6,6 +6,9 @@
 auto-commits: false
 dirty-commits: false
 suggest-shell-commands: false
+# Aider ne touche pas au .gitignore (sinon il y ajoute ".aider*", qui ignorerait
+# aussi ce fichier ; vérifié le 2026-12-02)
+gitignore: false
 
 # --- Format d'édition : fichier complet (le plus fiable pour un modèle 9B) ---
 edit-format: whole

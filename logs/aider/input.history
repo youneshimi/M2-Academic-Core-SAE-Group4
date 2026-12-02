@@ -1,0 +1,10 @@
+
+# 2026-11-12 21:03:50.125743
++Réponds uniquement par le mot OK.
+
+# 2026-11-12 21:51:12.853747
++Ajoute dans backend/main.py trois routes pour la table academic_years, définie ainsi dans PostgreSQL : id SERIAL PRIMARY KEY, label VARCHAR(50) NOT NULL UNIQUE, start_date DATE NOT NULL, end_date DATE NOT NULL, CHECK (end_date > start_date).
++1) GET /academic-years : renvoie la liste des années {id, label, start_date, end_date}, triée par start_date croissante.
++2) POST /academic-years : corps JSON {label, start_date, end_date} avec des dates ISO (AAAA-MM-JJ). Renvoie le code 201 et l année créée {id, label, start_date, end_date}. Renvoie 422 si end_date <= start_date ou si un champ manque. Renvoie 409 si le label existe déjà.
++3) GET /academic-years/{id} : renvoie l année, ou 404 si elle n existe pas.
++Utilise la fonction query() déjà présente et un modèle Pydantic pour le corps de la requête. Ne modifie pas les routes existantes. Les tests d acceptation sont dans backend/tests/test_academic_years.py (lecture seule) : le code doit les faire passer.

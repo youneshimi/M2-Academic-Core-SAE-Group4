@@ -1,0 +1,1 @@
+date,tache,route,personne,estimation_min,temps_reel_min,temps_revue_min,duree_agent_s,boucles,prompts,interventions,tokens_entree,tokens_sortie,backend,modele,tests_ok_premier_run,tests_ok_final,tests_total,succes_sans_intervention,fichiers_hors_perimetre,hallucinations,pr,commentaire

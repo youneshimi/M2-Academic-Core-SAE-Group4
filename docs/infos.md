@@ -3,6 +3,13 @@
 **Back :** FastAPI  
 **Front :** Propre à chacun  
 
+> **Projet A (répartition des services)** — propositions du groupe 4, en attente de validation (voir [`CHANGELOG.md`](../CHANGELOG.md)) :
+> - schéma : [`db/projet_a.sql`](../db/projet_a.sql) (H-002, H-004)
+> - contrat d'API : [`docs/openapi-projet-A.yaml`](openapi-projet-A.yaml) (H-005)
+> - tests d'acceptation : [`tests/projet_a/`](../tests/projet_a/README.md)
+>
+> H-001 propose de déplacer vers le projet B les tables d'emploi du temps (sections 3 à 5 ci-dessous).
+
 ---
 
 ## API

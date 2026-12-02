@@ -1,0 +1,26 @@
+# Configuration Aider commune à tous les backends (local, groq, kaggle).
+# Le modèle et l'URL sont fournis par run-aider.ps1 selon le backend choisi.
+# Doc : https://aider.chat/docs/config/aider_conf.html
+
+# --- Règles du projet : l'humain (superviseur) est le seul à commiter ---
+auto-commits: false
+dirty-commits: false
+suggest-shell-commands: false
+
+# --- Format d'édition : fichier complet (le plus fiable pour un modèle 9B) ---
+edit-format: whole
+
+# --- Petit contexte (12 288 tokens dans LM Studio) : carte du repo réduite ---
+map-tokens: 1024
+
+# --- Réglages par modèle (désactivation du raisonnement, taille de contexte) ---
+model-settings-file: tools/aider/.aider.model.settings.yml
+show-model-warnings: false
+
+# --- Pas de télémétrie, pas de vérification de mise à jour ---
+analytics-disable: true
+check-update: false
+
+# --- Linter : à activer quand ruff sera installé (décision d'équipe) ---
+# auto-lint: true
+# lint-cmd: "python: ruff check"

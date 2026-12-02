@@ -10,3 +10,8 @@ venv/
 .vscode/
 node_modules/
 dist/
+
+# Aider
+.aider.tags.cache*/
+.aider.chat.history.md
+.aider.input.history

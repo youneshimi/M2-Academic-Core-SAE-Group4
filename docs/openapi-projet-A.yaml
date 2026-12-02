@@ -1,0 +1,824 @@
+openapi: 3.1.0
+info:
+  title: Projet A — Répartition des services d'enseignement
+  version: 0.1.0
+  description: |
+    Contrat d'API commun aux deux groupes du projet A (classique et agentique).
+    Statut : **PROPOSÉ** par le groupe 4 (référent API : Touil), à valider avec le groupe 1.
+    Schéma de données associé : `db/projet_a.sql` (CHANGELOG H-004).
+
+    Conventions :
+    - Authentification par JWT (voir le contrat d'authentification du socle, H-003).
+    - `x-required-roles` liste les rôles autorisés. « (soi) » signifie que l'utilisateur
+      n'accède qu'à ses propres données.
+    - Les heures sont des nombres décimaux (heures réelles) ; les HETD sont calculées par l'API.
+    - Toute écriture sur une affectation est tracée dans `audit_logs`.
+
+servers:
+  - url: http://localhost:8000
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Départements
+  - name: Enseignants
+  - name: Vœux
+  - name: Affectations
+  - name: Couverture
+  - name: Algorithme
+
+paths:
+  # ===================================================================
+  # Départements
+  # ===================================================================
+  /departments:
+    get:
+      tags: [Départements]
+      summary: Liste des départements
+      x-required-roles: [ADMIN, MANAGER, TEACHER, STUDENT]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Department" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [Départements]
+      summary: Créer un département
+      x-required-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DepartmentInput" }
+      responses:
+        "201":
+          description: Créé
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Department" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /departments/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Départements]
+      summary: Détail d'un département
+      x-required-roles: [ADMIN, MANAGER, TEACHER, STUDENT]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Department" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Départements]
+      summary: Modifier un département
+      x-required-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DepartmentInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Department" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [Départements]
+      summary: Supprimer un département
+      x-required-roles: [ADMIN]
+      responses:
+        "204": { description: Supprimé }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ===================================================================
+  # Enseignants
+  # ===================================================================
+  /teachers:
+    get:
+      tags: [Enseignants]
+      summary: Liste des enseignants avec statut et quota
+      description: Utilisateurs ayant le rôle TEACHER, avec leur profil s'il existe.
+      x-required-roles: [ADMIN, MANAGER]
+      parameters:
+        - { name: department_id, in: query, schema: { type: integer } }
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/TeacherStatus" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Teacher" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /teachers/{user_id}/profile:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      tags: [Enseignants]
+      summary: Profil d'un enseignant
+      x-required-roles: [ADMIN, MANAGER, "TEACHER (soi)"]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TeacherProfile" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Enseignants]
+      summary: Créer ou modifier le profil (upsert)
+      description: L'utilisateur doit avoir le rôle TEACHER, sinon 422.
+      x-required-roles: [ADMIN, MANAGER]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TeacherProfileInput" }
+      responses:
+        "200":
+          description: Profil mis à jour
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TeacherProfile" }
+        "201":
+          description: Profil créé
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TeacherProfile" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /teachers/{user_id}/service:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      tags: [Enseignants]
+      summary: Bilan de service d'un enseignant pour une année
+      description: Calculé à partir de la vue `v_teacher_service`.
+      x-required-roles: [ADMIN, MANAGER, "TEACHER (soi)"]
+      parameters:
+        - $ref: "#/components/parameters/AcademicYearIdRequired"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServiceSummary" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ===================================================================
+  # Vœux
+  # ===================================================================
+  /wishes:
+    get:
+      tags: [Vœux]
+      summary: Liste des vœux
+      description: Un TEACHER ne voit que ses propres vœux (le filtre teacher_id est ignoré).
+      x-required-roles: [ADMIN, MANAGER, "TEACHER (soi)"]
+      parameters:
+        - $ref: "#/components/parameters/AcademicYearId"
+        - { name: teacher_id, in: query, schema: { type: integer } }
+        - { name: subject_id, in: query, schema: { type: integer } }
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/WishStatus" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Wish" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [Vœux]
+      summary: Saisir un vœu
+      description: Le vœu est créé pour l'utilisateur connecté, au statut PENDING.
+      x-required-roles: ["TEACHER (soi)"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WishInput" }
+      responses:
+        "201":
+          description: Créé
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Wish" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: Un vœu existe déjà pour ce volume
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /wishes/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    put:
+      tags: [Vœux]
+      summary: Modifier un vœu
+      description: Seulement par son auteur et tant que le vœu est PENDING, sinon 409.
+      x-required-roles: ["TEACHER (soi)"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WishInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Wish" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [Vœux]
+      summary: Supprimer un vœu
+      description: Seulement par son auteur et tant que le vœu est PENDING, sinon 409.
+      x-required-roles: ["TEACHER (soi)"]
+      responses:
+        "204": { description: Supprimé }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /wishes/{id}/status:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    put:
+      tags: [Vœux]
+      summary: Accepter ou refuser un vœu
+      x-required-roles: [MANAGER]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [ACCEPTED, REJECTED] }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Wish" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  # ===================================================================
+  # Affectations
+  # ===================================================================
+  /assignments:
+    get:
+      tags: [Affectations]
+      summary: Liste des affectations
+      description: |
+        Un TEACHER ne voit que ses propres affectations.
+        Le projet B lit les affectations validées : `GET /assignments?status=VALIDATED`.
+      x-required-roles: [ADMIN, MANAGER, "TEACHER (soi)"]
+      parameters:
+        - $ref: "#/components/parameters/AcademicYearId"
+        - { name: department_id, in: query, schema: { type: integer } }
+        - { name: teacher_id, in: query, schema: { type: integer } }
+        - { name: subject_id, in: query, schema: { type: integer } }
+        - { name: group_id, in: query, schema: { type: integer } }
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/AssignmentStatus" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Assignment" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [Affectations]
+      summary: Affecter manuellement un enseignant
+      description: |
+        Règles :
+        - **409** si l'affectation fait dépasser les heures à couvrir du volume (bloquant).
+        - **201 + warnings** si l'enseignant passe en sur-service (non bloquant).
+        - **409** si l'année est déjà validée.
+        Création au statut DRAFT, source MANUAL.
+        Trace dans `audit_logs` : `entity = 'service_assignments'`, `entity_id` = id de l'affectation,
+        `actor_user_id` = utilisateur connecté (idem pour PUT et DELETE).
+      x-required-roles: [MANAGER]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssignmentInput" }
+      responses:
+        "201":
+          description: Créé (éventuellement avec des avertissements)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssignmentWithWarnings" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /assignments/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    put:
+      tags: [Affectations]
+      summary: Modifier une affectation
+      description: Seulement au statut DRAFT, sinon 409. Mêmes règles de quotas que la création.
+      x-required-roles: [MANAGER]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssignmentInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssignmentWithWarnings" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [Affectations]
+      summary: Supprimer une affectation
+      description: Seulement au statut DRAFT, sinon 409.
+      x-required-roles: [MANAGER]
+      responses:
+        "204": { description: Supprimé }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /assignments/validate:
+    post:
+      tags: [Affectations]
+      summary: Valider la répartition d'une année
+      description: |
+        Passe toutes les affectations DRAFT du périmètre en VALIDATED.
+        **409** s'il reste des heures non couvertes (question ouverte : bloquant ou avertissement ?).
+      x-required-roles: [MANAGER]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Scope" }
+      responses:
+        "200":
+          description: Validé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  validated_count: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /assignments/unvalidate:
+    post:
+      tags: [Affectations]
+      summary: Annuler la validation (retour en DRAFT)
+      x-required-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Scope" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  unvalidated_count: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  # ===================================================================
+  # Couverture
+  # ===================================================================
+  /subjects/{id}/coverage:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Couverture]
+      summary: Couverture d'une UE (par type de séance)
+      description: Calculé à partir de la vue `v_subject_coverage`.
+      x-required-roles: [ADMIN, MANAGER]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Coverage" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /coverage:
+    get:
+      tags: [Couverture]
+      summary: Couverture de toutes les UE d'une année
+      x-required-roles: [ADMIN, MANAGER]
+      parameters:
+        - $ref: "#/components/parameters/AcademicYearIdRequired"
+        - { name: department_id, in: query, schema: { type: integer } }
+        - name: only_uncovered
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Coverage" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  # ===================================================================
+  # Algorithme
+  # ===================================================================
+  /assignments/generate:
+    post:
+      tags: [Algorithme]
+      summary: Lancer l'algorithme de répartition automatique
+      description: |
+        Algorithme conçu par les humains (aucun appel à un LLM).
+        - `dry_run = true` : calcule et renvoie la proposition sans rien écrire.
+        - `dry_run = false` : remplace les affectations DRAFT de source ALGORITHM du périmètre
+          par la proposition (les affectations MANUAL sont conservées et prises en compte).
+        Chaque appel crée une entrée dans `assignment_runs`.
+      x-required-roles: [MANAGER]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GenerateInput" }
+      responses:
+        "200":
+          description: Proposition calculée
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GenerateResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /assignments/runs:
+    get:
+      tags: [Algorithme]
+      summary: Historique des exécutions de l'algorithme
+      x-required-roles: [ADMIN, MANAGER]
+      parameters:
+        - $ref: "#/components/parameters/AcademicYearId"
+        - name: algorithm
+          in: query
+          schema: { $ref: "#/components/schemas/Algorithm" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Run" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /assignments/runs/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Algorithme]
+      summary: Détail d'une exécution
+      x-required-roles: [ADMIN, MANAGER]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Run" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+# =====================================================================
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer }
+    UserId:
+      name: user_id
+      in: path
+      required: true
+      schema: { type: integer }
+    AcademicYearId:
+      name: academic_year_id
+      in: query
+      schema: { type: integer }
+    AcademicYearIdRequired:
+      name: academic_year_id
+      in: query
+      required: true
+      schema: { type: integer }
+
+  responses:
+    Unauthorized:
+      description: Jeton absent, invalide ou expiré
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: Rôle insuffisant ou accès aux données d'un autre utilisateur
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Ressource introuvable
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: Conflit avec une règle métier (quota de l'UE dépassé, statut non modifiable, doublon…)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    ValidationError:
+      description: Données invalides
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: Code stable, utilisable par les tests
+          examples: [VOLUME_EXCEEDED, NOT_DRAFT, ALREADY_EXISTS, YEAR_VALIDATED, UNCOVERED_HOURS]
+        message: { type: string }
+        details: { type: object }
+
+    Warning:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, examples: [TEACHER_OVER_SERVICE] }
+        message: { type: string }
+
+    # --- Départements ---
+    DepartmentInput:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string, maxLength: 20 }
+        name: { type: string, maxLength: 150 }
+    Department:
+      allOf:
+        - type: object
+          required: [id]
+          properties:
+            id: { type: integer }
+        - $ref: "#/components/schemas/DepartmentInput"
+
+    # --- Enseignants ---
+    TeacherStatus:
+      type: string
+      enum: [PR, MCF, PRAG, PRCE, ATER, DOCTORANT, VACATAIRE]
+    TeacherProfileInput:
+      type: object
+      required: [status]
+      properties:
+        department_id: { type: [integer, "null"] }
+        status: { $ref: "#/components/schemas/TeacherStatus" }
+        reference_hours: { type: number, minimum: 0, default: 192, description: En HETD }
+        max_extra_hours: { type: number, minimum: 0, default: 0 }
+    TeacherProfile:
+      allOf:
+        - type: object
+          required: [user_id]
+          properties:
+            user_id: { type: integer }
+            updated_at: { type: string, format: date-time }
+        - $ref: "#/components/schemas/TeacherProfileInput"
+    Teacher:
+      type: object
+      required: [user_id, last_name, first_name, email]
+      properties:
+        user_id: { type: integer }
+        last_name: { type: string }
+        first_name: { type: string }
+        email: { type: string, format: email }
+        profile:
+          oneOf:
+            - $ref: "#/components/schemas/TeacherProfile"
+            - type: "null"
+    ServiceSummary:
+      type: object
+      required: [teacher_id, academic_year_id, reference_hours, assigned_hours, hetd_hours, delta_hours, service_status]
+      properties:
+        teacher_id: { type: integer }
+        academic_year_id: { type: integer }
+        reference_hours: { type: number }
+        max_extra_hours: { type: number }
+        assigned_hours: { type: number, description: Heures réelles affectées }
+        hetd_hours: { type: number, description: Somme heures × coefficient HETD }
+        delta_hours: { type: number, description: hetd_hours − reference_hours }
+        service_status: { type: string, enum: [UNDER, OK, OVER] }
+        by_session_type:
+          type: array
+          items:
+            type: object
+            properties:
+              session_type: { type: string }
+              assigned_hours: { type: number }
+              hetd_hours: { type: number }
+
+    # --- Vœux ---
+    WishStatus:
+      type: string
+      enum: [PENDING, ACCEPTED, REJECTED]
+    WishInput:
+      type: object
+      required: [subject_volume_id, requested_hours]
+      properties:
+        subject_volume_id: { type: integer }
+        requested_hours: { type: number, exclusiveMinimum: 0 }
+        priority: { type: integer, minimum: 1, maximum: 3, default: 2, description: "1 = fort, 3 = faible" }
+        comment: { type: [string, "null"] }
+    Wish:
+      allOf:
+        - type: object
+          required: [id, teacher_id, status]
+          properties:
+            id: { type: integer }
+            teacher_id: { type: integer }
+            status: { $ref: "#/components/schemas/WishStatus" }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+        - $ref: "#/components/schemas/WishInput"
+
+    # --- Affectations ---
+    AssignmentStatus:
+      type: string
+      enum: [DRAFT, VALIDATED]
+    AssignmentInput:
+      type: object
+      required: [teacher_id, subject_volume_id, assigned_hours]
+      properties:
+        teacher_id: { type: integer }
+        subject_volume_id: { type: integer }
+        group_id:
+          type: [integer, "null"]
+          description: NULL pour un CM en promo entière ; requis pour un TD/TP
+        assigned_hours: { type: number, exclusiveMinimum: 0 }
+    Assignment:
+      allOf:
+        - type: object
+          required: [id, status, source]
+          properties:
+            id: { type: integer }
+            status: { $ref: "#/components/schemas/AssignmentStatus" }
+            source: { type: string, enum: [MANUAL, ALGORITHM] }
+            run_id: { type: [integer, "null"] }
+            hetd_hours: { type: number }
+            created_by: { type: [integer, "null"] }
+            created_at: { type: string, format: date-time }
+            validated_by: { type: [integer, "null"] }
+            validated_at: { type: [string, "null"], format: date-time }
+        - $ref: "#/components/schemas/AssignmentInput"
+    AssignmentWithWarnings:
+      allOf:
+        - $ref: "#/components/schemas/Assignment"
+        - type: object
+          properties:
+            warnings:
+              type: array
+              items: { $ref: "#/components/schemas/Warning" }
+    Scope:
+      type: object
+      required: [academic_year_id]
+      properties:
+        academic_year_id: { type: integer }
+        department_id: { type: [integer, "null"] }
+
+    # --- Couverture ---
+    Coverage:
+      type: object
+      required: [subject_volume_id, subject_id, session_type, required_hours, assigned_hours, remaining_hours]
+      properties:
+        subject_volume_id: { type: integer }
+        subject_id: { type: integer }
+        subject_code: { type: string }
+        session_type: { type: string, examples: [CM, TD, TP] }
+        planned_hours: { type: number, description: Heures prévues pour un groupe }
+        group_count: { type: integer }
+        required_hours: { type: number, description: planned_hours × group_count }
+        assigned_hours: { type: number }
+        remaining_hours: { type: number, description: required_hours − assigned_hours }
+
+    # --- Algorithme ---
+    Algorithm:
+      type: string
+      enum: [GREEDY, MIN_COST_FLOW, SIMULATED_ANNEALING]
+    GenerateInput:
+      allOf:
+        - $ref: "#/components/schemas/Scope"
+        - type: object
+          required: [algorithm]
+          properties:
+            algorithm: { $ref: "#/components/schemas/Algorithm" }
+            params:
+              type: object
+              description: Paramètres propres à l'algorithme (poids des vœux, graine aléatoire…)
+            dry_run: { type: boolean, default: true }
+    Run:
+      type: object
+      required: [id, academic_year_id, algorithm, created_at]
+      properties:
+        id: { type: integer }
+        academic_year_id: { type: integer }
+        department_id: { type: [integer, "null"] }
+        algorithm: { $ref: "#/components/schemas/Algorithm" }
+        algorithm_version: { type: string }
+        params: { type: object }
+        score: { type: [number, "null"] }
+        duration_ms: { type: [integer, "null"] }
+        uncovered_hours: { type: [number, "null"] }
+        dry_run: { type: boolean }
+        created_by: { type: [integer, "null"] }
+        created_at: { type: string, format: date-time }
+    GenerateResult:
+      type: object
+      required: [run, assignments]
+      properties:
+        run: { $ref: "#/components/schemas/Run" }
+        assignments:
+          type: array
+          items: { $ref: "#/components/schemas/AssignmentInput" }
+        warnings:
+          type: array
+          items: { $ref: "#/components/schemas/Warning" }

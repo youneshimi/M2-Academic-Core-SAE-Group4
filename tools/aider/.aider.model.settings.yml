@@ -1,0 +1,20 @@
+# Réglages par modèle pour Aider.
+# Point clé mesuré lors du benchmark : avec le raisonnement activé, Qwen épuise ses tokens
+# sans produire de code. On le désactive donc partout avec reasoning_effort = "none".
+
+# Modèle de référence : Qwen 3.5 9B servi par LM Studio (machine RTX 3070 via Tailscale)
+# ou par Ollama sur Kaggle (même fichier GGUF Q4_K_M).
+- name: openai/qwen/qwen3.5-9b
+  edit_format: whole
+  use_repo_map: true
+  extra_params:
+    reasoning_effort: "none"
+    max_tokens: 4096
+
+# Groq (développement de l'orchestrateur uniquement — pas pour les mesures)
+- name: groq/qwen/qwen3-32b
+  edit_format: whole
+  use_repo_map: true
+  extra_params:
+    reasoning_effort: "none"
+    max_tokens: 4096

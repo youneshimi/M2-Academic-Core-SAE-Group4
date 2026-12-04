@@ -1,0 +1,406 @@
+openapi: 3.1.0
+info:
+  title: SAE, contrat commun d'authentification
+  version: 0.2.0
+  description: |
+    Proposition du groupe 4 (CHANGELOG H-003, référent API : Touil), en attente de validation par les 4 groupes.
+
+    Version 0.2 : alignée sur le résumé H-003 de `docs/contrat-api-uml.pdf`.
+    - `PUT /users/{user_id}` pour modifier un utilisateur (au lieu de `PATCH`).
+    - `GET /users` et `GET /users/{user_id}` sont réservés à ADMIN ; `GET /roles` à ADMIN et MANAGER.
+    - Les erreurs suivent le même schéma `Error` que le contrat du projet A (H-005) : `code`, `message`, `details`.
+
+    Conventions :
+    - Toutes les routes exigent `Authorization: Bearer <access_token>`, sauf celles qui déclarent `security: []`.
+    - `x-required-roles` liste les rôles autorisés : il suffit d'en avoir un. Quand le champ est absent, tout utilisateur authentifié est accepté.
+    - Le backend applique `x-required-roles` par une dépendance unique, jamais route par route à la main.
+    - Access token : JWT valable 15 minutes, avec les claims `sub` (id utilisateur), `roles` (codes), `iat` et `exp`.
+    - Refresh token : valable 7 jours, opaque, stocké haché côté serveur pour pouvoir être révoqué. Il change à chaque appel de `/auth/refresh` (rotation).
+      Il faut pour cela une table `refresh_tokens` (id, user_id, token_hash, expires_at, revoked_at, created_at), absente pour l'instant de `db/init.sql` et de `db/projet_a.sql`.
+    - Les mots de passe sont hachés en bcrypt, compatible avec `crypt()` / `gen_salt('bf')` de pgcrypto : c'est ainsi que `db/init.sql` crée l'administrateur et que les tests du projet A créent leurs utilisateurs. Ils ne sont jamais renvoyés par l'API.
+servers:
+  - url: http://localhost:8000
+security:
+  - bearerAuth: []
+tags:
+  - name: auth
+    description: Connexion et jetons
+  - name: users
+    description: Gestion des utilisateurs
+  - name: roles
+    description: Référentiel des rôles
+
+paths:
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Connexion par e-mail et mot de passe
+      description: Renvoie la même erreur 401 si l'e-mail est inconnu, si le mot de passe est faux ou si le compte est désactivé.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Identifiants valides
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenPair' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refreshTokens
+      summary: Échange un refresh token contre une nouvelle paire
+      description: L'ancien refresh token est révoqué (rotation).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '200':
+          description: Nouvelle paire de jetons
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenPair' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Révoque le refresh token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '204':
+          description: Refresh token révoqué
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /users/me:
+    get:
+      tags: [users]
+      operationId: getCurrentUser
+      summary: Profil et rôles de l'utilisateur connecté
+      responses:
+        '200':
+          description: Utilisateur connecté
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /users:
+    get:
+      tags: [users]
+      operationId: listUsers
+      summary: Liste paginée des utilisateurs
+      x-required-roles: [ADMIN]
+      parameters:
+        - name: role
+          in: query
+          description: Filtre sur un code de rôle
+          schema: { $ref: '#/components/schemas/RoleCode' }
+        - name: is_active
+          in: query
+          schema: { type: boolean }
+        - name: q
+          in: query
+          description: Recherche sur le nom, le prénom ou l'e-mail
+          schema: { type: string }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: page_size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Page d'utilisateurs
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    post:
+      tags: [users]
+      operationId: createUser
+      summary: Crée un utilisateur avec ses rôles
+      x-required-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserCreate' }
+      responses:
+        '201':
+          description: Utilisateur créé
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /users/{user_id}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [users]
+      operationId: getUser
+      summary: Détail d'un utilisateur
+      x-required-roles: [ADMIN]
+      responses:
+        '200':
+          description: Utilisateur
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [users]
+      operationId: updateUser
+      summary: Modifie un utilisateur
+      description: Remplace les champs modifiables. Le mot de passe n'est changé que s'il est fourni.
+      x-required-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserUpdate' }
+      responses:
+        '200':
+          description: Utilisateur modifié
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [users]
+      operationId: deactivateUser
+      summary: Désactive un utilisateur
+      description: Passe `is_active` à false et révoque tous ses refresh tokens. Aucune suppression physique.
+      x-required-roles: [ADMIN]
+      responses:
+        '204':
+          description: Utilisateur désactivé
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /users/{user_id}/roles:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    put:
+      tags: [users]
+      operationId: replaceUserRoles
+      summary: Remplace les rôles d'un utilisateur
+      x-required-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RolesUpdate' }
+      responses:
+        '200':
+          description: Utilisateur avec ses nouveaux rôles
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /roles:
+    get:
+      tags: [roles]
+      operationId: listRoles
+      summary: Liste des rôles
+      x-required-roles: [ADMIN, MANAGER]
+      responses:
+        '200':
+          description: Rôles disponibles
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Role' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    UserId:
+      name: user_id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+
+  schemas:
+    RoleCode:
+      type: string
+      enum: [ADMIN, MANAGER, TEACHER, STUDENT]
+
+    Role:
+      type: object
+      required: [id, code, label]
+      properties:
+        id: { type: integer }
+        code: { $ref: '#/components/schemas/RoleCode' }
+        label: { type: string, examples: [Administrateur] }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email: { type: string, format: email, examples: [admin@example.com] }
+        password: { type: string, minLength: 1 }
+
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      additionalProperties: false
+      properties:
+        refresh_token: { type: string }
+
+    TokenPair:
+      type: object
+      required: [access_token, refresh_token, token_type, expires_in]
+      properties:
+        access_token: { type: string, description: JWT signé }
+        refresh_token: { type: string, description: Jeton opaque }
+        token_type: { type: string, const: bearer }
+        expires_in: { type: integer, description: Durée de validité de l'access token en secondes, examples: [900] }
+
+    User:
+      type: object
+      description: Ne contient jamais le mot de passe ni son hash.
+      required: [id, last_name, first_name, email, is_active, created_at, roles]
+      properties:
+        id: { type: integer }
+        last_name: { type: string }
+        first_name: { type: string }
+        email: { type: string, format: email }
+        is_active: { type: boolean }
+        created_at: { type: string, format: date-time }
+        roles:
+          type: array
+          items: { $ref: '#/components/schemas/RoleCode' }
+
+    UserCreate:
+      type: object
+      required: [last_name, first_name, email, password, roles]
+      additionalProperties: false
+      properties:
+        last_name: { type: string, minLength: 1, maxLength: 100 }
+        first_name: { type: string, minLength: 1, maxLength: 100 }
+        email: { type: string, format: email, maxLength: 255 }
+        password: { type: string, minLength: 8 }
+        roles:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/RoleCode' }
+
+    UserUpdate:
+      type: object
+      description: Corps de `PUT /users/{user_id}`. `password` est facultatif.
+      required: [last_name, first_name, email, is_active]
+      additionalProperties: false
+      properties:
+        last_name: { type: string, minLength: 1, maxLength: 100 }
+        first_name: { type: string, minLength: 1, maxLength: 100 }
+        email: { type: string, format: email, maxLength: 255 }
+        password: { type: string, minLength: 8 }
+        is_active: { type: boolean }
+
+    RolesUpdate:
+      type: object
+      required: [roles]
+      additionalProperties: false
+      properties:
+        roles:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/RoleCode' }
+
+    UserPage:
+      type: object
+      required: [items, total, page, page_size]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/User' }
+        total: { type: integer, minimum: 0 }
+        page: { type: integer, minimum: 1 }
+        page_size: { type: integer, minimum: 1 }
+
+    Error:
+      type: object
+      description: |
+        Même schéma que dans le contrat du projet A (H-005).
+        Pour les erreurs de validation (422), `details` contient les erreurs par champ : le format par défaut de FastAPI (`detail`) doit être converti.
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: Code stable, utilisable par les tests
+          examples: [INVALID_CREDENTIALS, TOKEN_INVALID, FORBIDDEN, NOT_FOUND, ALREADY_EXISTS, VALIDATION_ERROR]
+        message: { type: string }
+        details: { type: object }
+
+  responses:
+    Unauthorized:
+      description: Jeton absent, invalide, expiré ou révoqué, ou identifiants incorrects
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Rôle insuffisant pour cette route
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Ressource introuvable
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: E-mail déjà utilisé (code `ALREADY_EXISTS`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ValidationError:
+      description: Requête mal formée (code `VALIDATION_ERROR`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }

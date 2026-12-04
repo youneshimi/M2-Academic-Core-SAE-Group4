@@ -1,0 +1,19 @@
+
+# 2026-12-02 14:16:57.474379
++DÉMO hors protocole (pas de ticket, pas de mesure officielle).
++Ajoute dans backend/main.py deux routes en lecture pour la table departments, définie ainsi dans PostgreSQL : id SERIAL PRIMARY KEY, code VARCHAR(20) NOT NULL UNIQUE, name VARCHAR(150) NOT NULL.
++1) GET /departments : renvoie la liste des départements {id, code, name}, triée par code.
++2) GET /departments/{id} : renvoie le département. S'il n'existe pas, renvoie le code 404 avec le corps JSON {code: NOT_FOUND, message: texte lisible, details: null}, en utilisant JSONResponse.
++Utilise la fonction query() déjà présente. Ne modifie pas les routes existantes. Pas d'authentification pour l'instant : elle sera ajoutée quand le login existera.
++
+
+# 2026-12-02 14:16:57.474379
++DÉMO hors protocole (pas de ticket, pas de mesure officielle).
++Ajoute dans backend/main.py deux routes en lecture pour la table departments, définie ainsi dans PostgreSQL : id SERIAL PRIMARY KEY, code VARCHAR(20) NOT NULL UNIQUE, name VARCHAR(150) NOT NULL.
++1) GET /departments : renvoie la liste des départements {id, code, name}, triée par code.
++2) GET /departments/{id} : renvoie le département. S'il n'existe pas, renvoie le code 404 avec le corps JSON {code: NOT_FOUND, message: texte lisible, details: null}, en utilisant JSONResponse.
++Utilise la fonction query() déjà présente. Ne modifie pas les routes existantes. Pas d'authentification pour l'instant : elle sera ajoutée quand le login existera.
++
+
+# 2026-12-02 14:17:50.937762
++Yes

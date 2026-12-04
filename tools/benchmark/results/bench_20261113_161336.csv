@@ -1,0 +1,4 @@
+﻿timestamp,gpu,model,mode,task,run,duration_s,prompt_tokens,completion_tokens,reasoning_tokens,tokens_per_s,finish_reason,success,error
+2026-11-13T16:13:36,"NVIDIA GeForce RTX 3070 Laptop GPU, 6270 MiB, 8192 MiB",qwen/qwen3.5-9b,no_think,palindrome,1,5.79,123,81,0,14.0,stop,True,
+2026-11-13T16:13:42,"NVIDIA GeForce RTX 3070 Laptop GPU, 6270 MiB, 8192 MiB",qwen/qwen3.5-9b,no_think,hetd,1,7.94,171,143,0,18.0,stop,True,
+2026-11-13T16:13:50,"NVIDIA GeForce RTX 3070 Laptop GPU, 6270 MiB, 8192 MiB",qwen/qwen3.5-9b,no_think,service_balance,1,11.39,248,233,0,20.5,stop,True,

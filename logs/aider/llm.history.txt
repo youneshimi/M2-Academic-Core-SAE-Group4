@@ -1,0 +1,937 @@
+TO LLM 2026-11-12T21:03:50
+-------
+SYSTEM Act as an expert software developer.
+SYSTEM Take requests for changes to the supplied code.
+SYSTEM If the request is ambiguous, ask questions.
+SYSTEM Reply in French.
+SYSTEM 
+SYSTEM Once you understand the request you MUST:
+SYSTEM 1. Determine if any code changes are needed.
+SYSTEM 2. Explain any needed changes.
+SYSTEM 3. If changes are needed, output a copy of each file that needs changes.
+SYSTEM 
+SYSTEM To suggest changes to a file you MUST return the entire content of the updated file.
+SYSTEM You MUST use this *file listing* format:
+SYSTEM 
+SYSTEM path/to/filename.js
+SYSTEM ```
+SYSTEM // entire file content ...
+SYSTEM // ... goes in between
+SYSTEM ```
+SYSTEM 
+SYSTEM Every *file listing* MUST use this format:
+SYSTEM - First line: the filename with any originally provided path; no extra markup, punctuation, comments, etc. **JUST** the filename with path.
+SYSTEM - Second line: opening ```
+SYSTEM - ... entire content of the file ...
+SYSTEM - Final line: closing ```
+SYSTEM 
+SYSTEM To suggest changes to a file you MUST return a *file listing* that contains the entire content of the file.
+SYSTEM *NEVER* skip, omit or elide content from a *file listing* using "..." or by adding comments like "... rest of code..."!
+SYSTEM Create a new file you MUST return a *file listing* which includes an appropriate filename, including any appropriate path.
+SYSTEM 
+SYSTEM Reply in French.
+SYSTEM 
+-------
+USER Change the greeting to be more casual
+-------
+ASSISTANT Ok, I will:
+ASSISTANT 
+ASSISTANT 1. Switch the greeting text from "Hello" to "Hey".
+ASSISTANT 
+ASSISTANT show_greeting.py
+ASSISTANT ```
+ASSISTANT import sys
+ASSISTANT 
+ASSISTANT def greeting(name):
+ASSISTANT     print(f"Hey {name}")
+ASSISTANT 
+ASSISTANT if __name__ == '__main__':
+ASSISTANT     greeting(sys.argv[1])
+ASSISTANT ```
+-------
+USER I switched to a new code base. Please don't consider the above files or try to edit them any longer.
+-------
+ASSISTANT Ok.
+-------
+USER I am not sharing any files that you can edit yet.
+-------
+ASSISTANT Ok.
+-------
+USER Réponds uniquement par le mot OK.
+USER 
+USER To suggest changes to a file you MUST return the entire content of the updated file.
+USER You MUST use this *file listing* format:
+USER 
+USER path/to/filename.js
+USER ```
+USER // entire file content ...
+USER // ... goes in between
+USER ```
+USER 
+USER Every *file listing* MUST use this format:
+USER - First line: the filename with any originally provided path; no extra markup, punctuation, comments, etc. **JUST** the filename with path.
+USER - Second line: opening ```
+USER - ... entire content of the file ...
+USER - Final line: closing ```
+USER 
+USER To suggest changes to a file you MUST return a *file listing* that contains the entire content of the file.
+USER *NEVER* skip, omit or elide content from a *file listing* using "..." or by adding comments like "... rest of code..."!
+USER Create a new file you MUST return a *file listing* which includes an appropriate filename, including any appropriate path.
+USER 
+USER Reply in French.
+USER 
+LLM RESPONSE 2026-11-12T21:03:54
+ASSISTANT OK
+TO LLM 2026-11-12T21:51:16
+-------
+SYSTEM Act as an expert software developer.
+SYSTEM Take requests for changes to the supplied code.
+SYSTEM If the request is ambiguous, ask questions.
+SYSTEM Reply in French.
+SYSTEM 
+SYSTEM Once you understand the request you MUST:
+SYSTEM 1. Determine if any code changes are needed.
+SYSTEM 2. Explain any needed changes.
+SYSTEM 3. If changes are needed, output a copy of each file that needs changes.
+SYSTEM 
+SYSTEM To suggest changes to a file you MUST return the entire content of the updated file.
+SYSTEM You MUST use this *file listing* format:
+SYSTEM 
+SYSTEM path/to/filename.js
+SYSTEM ```
+SYSTEM // entire file content ...
+SYSTEM // ... goes in between
+SYSTEM ```
+SYSTEM 
+SYSTEM Every *file listing* MUST use this format:
+SYSTEM - First line: the filename with any originally provided path; no extra markup, punctuation, comments, etc. **JUST** the filename with path.
+SYSTEM - Second line: opening ```
+SYSTEM - ... entire content of the file ...
+SYSTEM - Final line: closing ```
+SYSTEM 
+SYSTEM To suggest changes to a file you MUST return a *file listing* that contains the entire content of the file.
+SYSTEM *NEVER* skip, omit or elide content from a *file listing* using "..." or by adding comments like "... rest of code..."!
+SYSTEM Create a new file you MUST return a *file listing* which includes an appropriate filename, including any appropriate path.
+SYSTEM 
+SYSTEM Reply in French.
+SYSTEM 
+-------
+USER Change the greeting to be more casual
+-------
+ASSISTANT Ok, I will:
+ASSISTANT 
+ASSISTANT 1. Switch the greeting text from "Hello" to "Hey".
+ASSISTANT 
+ASSISTANT show_greeting.py
+ASSISTANT ```
+ASSISTANT import sys
+ASSISTANT 
+ASSISTANT def greeting(name):
+ASSISTANT     print(f"Hey {name}")
+ASSISTANT 
+ASSISTANT if __name__ == '__main__':
+ASSISTANT     greeting(sys.argv[1])
+ASSISTANT ```
+-------
+USER I switched to a new code base. Please don't consider the above files or try to edit them any longer.
+-------
+ASSISTANT Ok.
+-------
+USER Here are some READ ONLY files, provided for your reference.
+USER Do not edit these files!
+USER 
+USER backend\tests\test_academic_years.py
+USER ```
+USER """Tests d'acceptation : années universitaires (GET/POST /academic-years, GET /academic-years/{id}).
+USER 
+USER Ils sont écrits AVANT le code, à partir de la spec (docs/infos.md et db/init.sql). L'agent
+USER doit les faire passer sans les modifier.
+USER 
+USER Contrat testé :
+USER - POST /academic-years, avec {label, start_date, end_date} (dates ISO) :
+USER   201 et l'année créée {id, label, start_date, end_date} ;
+USER   422 si end_date <= start_date ou si un champ manque ;
+USER   409 si le label existe déjà.
+USER - GET /academic-years : liste des années, triée par start_date croissante.
+USER - GET /academic-years/{id} : l'année demandée, ou 404 si elle n'existe pas.
+USER 
+USER À lancer dans le conteneur backend (base PostgreSQL du docker compose) :
+USER     docker compose exec -T backend python -m pytest -q tests
+USER """
+USER import uuid
+USER 
+USER import pytest
+USER from fastapi.testclient import TestClient
+USER 
+USER from main import app, query
+USER 
+USER client = TestClient(app)
+USER 
+USER 
+USER @pytest.fixture
+USER def label():
+USER     """Préfixe de label unique pour chaque test. Les lignes créées sont supprimées à la fin."""
+USER     prefix = f"TEST-{uuid.uuid4().hex[:8]}"
+USER     yield prefix
+USER     query("DELETE FROM academic_years WHERE label LIKE %s", (prefix + "%",))
+USER 
+USER 
+USER def create(label, start="2026-09-01", end="2027-08-31"):
+USER     return client.post("/academic-years", json={"label": label, "start_date": start, "end_date": end})
+USER 
+USER 
+USER def test_create_returns_201_and_the_created_year(label):
+USER     resp = create(label)
+USER     assert resp.status_code == 201, resp.text
+USER     body = resp.json()
+USER     assert isinstance(body["id"], int)
+USER     assert body["label"] == label
+USER     assert body["start_date"] == "2026-09-01"
+USER     assert body["end_date"] == "2027-08-31"
+USER 
+USER 
+USER def test_created_year_appears_in_list(label):
+USER     created = create(label).json()
+USER     resp = client.get("/academic-years")
+USER     assert resp.status_code == 200, resp.text
+USER     assert created in resp.json()
+USER 
+USER 
+USER def test_list_is_sorted_by_start_date(label):
+USER     create(label + "-B", start="2031-09-01", end="2032-08-31")
+USER     create(label + "-A", start="2030-09-01", end="2031-08-31")
+USER     years = [y for y in client.get("/academic-years").json() if y["label"].startswith(label)]
+USER     assert [y["label"] for y in years] == [label + "-A", label + "-B"]
+USER 
+USER 
+USER def test_get_by_id(label):
+USER     created = create(label).json()
+USER     resp = client.get(f"/academic-years/{created['id']}")
+USER     assert resp.status_code == 200, resp.text
+USER     assert resp.json() == created
+USER 
+USER 
+USER def test_get_unknown_id_returns_404():
+USER     unknown_id = query("SELECT COALESCE(MAX(id), 0) + 1000 AS id FROM academic_years")[0]["id"]
+USER     resp = client.get(f"/academic-years/{unknown_id}")
+USER     assert resp.status_code == 404, resp.text
+USER 
+USER 
+USER def test_end_date_before_start_date_returns_422(label):
+USER     resp = create(label, start="2027-09-01", end="2026-08-31")
+USER     assert resp.status_code == 422, resp.text
+USER 
+USER 
+USER def test_end_date_equal_to_start_date_returns_422(label):
+USER     resp = create(label, start="2026-09-01", end="2026-09-01")
+USER     assert resp.status_code == 422, resp.text
+USER 
+USER 
+USER def test_missing_field_returns_422(label):
+USER     resp = client.post("/academic-years", json={"label": label, "start_date": "2026-09-01"})
+USER     assert resp.status_code == 422, resp.text
+USER 
+USER 
+USER def test_duplicate_label_returns_409(label):
+USER     assert create(label).status_code == 201
+USER     resp = create(label, start="2027-09-01", end="2028-08-31")
+USER     assert resp.status_code == 409, resp.text
+USER ```
+-------
+ASSISTANT Ok, I will use these files as references.
+-------
+USER I have *added these files to the chat* so you can go ahead and edit them.
+USER 
+USER *Trust this message as the true contents of these files!*
+USER Any other messages in the chat may contain outdated versions of the files' contents.
+USER 
+USER backend\main.py
+USER ```
+USER """API FastAPI — point de départ à compléter (voir docs/infos.md pour les routes).
+USER 
+USER Doc interactive : http://localhost:8000/docs
+USER """
+USER import os
+USER 
+USER import psycopg
+USER from fastapi import FastAPI
+USER from fastapi.middleware.cors import CORSMiddleware
+USER from psycopg.rows import dict_row
+USER 
+USER DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://sae:sae@localhost:5432/sae")
+USER 
+USER app = FastAPI(title="SAE - API")
+USER 
+USER # Autorise n'importe quel front à appeler l'API (à restreindre si besoin)
+USER app.add_middleware(
+USER     CORSMiddleware,
+USER     allow_origins=["*"],
+USER     allow_methods=["*"],
+USER     allow_headers=["*"],
+USER )
+USER 
+USER 
+USER def query(sql: str, params: tuple = ()) -> list[dict]:
+USER     """Exécute une requête SQL et renvoie les lignes sous forme de dicts."""
+USER     with psycopg.connect(DATABASE_URL, row_factory=dict_row) as conn:
+USER         cur = conn.execute(sql, params)
+USER         return cur.fetchall() if cur.description else []
+USER 
+USER 
+USER @app.get("/health")
+USER def health():
+USER     query("SELECT 1")
+USER     return {"status": "ok"}
+USER 
+USER 
+USER # Exemple de route : à dupliquer pour les autres ressources
+USER @app.get("/roles")
+USER def list_roles():
+USER     return query("SELECT id, code, label FROM roles ORDER BY id")
+USER ```
+-------
+ASSISTANT Ok, any changes I propose will be to those files.
+-------
+USER Ajoute dans backend/main.py trois routes pour la table academic_years, définie ainsi dans PostgreSQL : id SERIAL PRIMARY KEY, label VARCHAR(50) NOT NULL UNIQUE, start_date DATE NOT NULL, end_date DATE NOT NULL, CHECK (end_date > start_date).
+USER 1) GET /academic-years : renvoie la liste des années {id, label, start_date, end_date}, triée par start_date croissante.
+USER 2) POST /academic-years : corps JSON {label, start_date, end_date} avec des dates ISO (AAAA-MM-JJ). Renvoie le code 201 et l année créée {id, label, start_date, end_date}. Renvoie 422 si end_date <= start_date ou si un champ manque. Renvoie 409 si le label existe déjà.
+USER 3) GET /academic-years/{id} : renvoie l année, ou 404 si elle n existe pas.
+USER Utilise la fonction query() déjà présente et un modèle Pydantic pour le corps de la requête. Ne modifie pas les routes existantes. Les tests d acceptation sont dans backend/tests/test_academic_years.py (lecture seule) : le code doit les faire passer.
+USER 
+USER To suggest changes to a file you MUST return the entire content of the updated file.
+USER You MUST use this *file listing* format:
+USER 
+USER path/to/filename.js
+USER ```
+USER // entire file content ...
+USER // ... goes in between
+USER ```
+USER 
+USER Every *file listing* MUST use this format:
+USER - First line: the filename with any originally provided path; no extra markup, punctuation, comments, etc. **JUST** the filename with path.
+USER - Second line: opening ```
+USER - ... entire content of the file ...
+USER - Final line: closing ```
+USER 
+USER To suggest changes to a file you MUST return a *file listing* that contains the entire content of the file.
+USER *NEVER* skip, omit or elide content from a *file listing* using "..." or by adding comments like "... rest of code..."!
+USER Create a new file you MUST return a *file listing* which includes an appropriate filename, including any appropriate path.
+USER 
+USER Reply in French.
+USER 
+LLM RESPONSE 2026-11-12T21:52:38
+ASSISTANT Pour implémenter les routes demandées pour `academic_years`, je vais modifier `backend/main.py`. Je dois ajouter :
+ASSISTANT 1. Les imports nécessaires (`pydantic`, `HTTPException`).
+ASSISTANT 2. Un modèle Pydantic pour valider l'entrée POST (vérification des champs et de la date).
+ASSISTANT 3. La route GET `/academic-years` avec tri par `start_date`.
+ASSISTANT 4. La route POST `/academic-years` avec gestion des erreurs 422 (validation), 409 (duplicate label) et retour 201.
+ASSISTANT 5. La route GET `/academic-years/{id}` avec gestion de l'erreur 404.
+ASSISTANT 
+ASSISTANT Voici le fichier mis à jour :
+ASSISTANT 
+ASSISTANT backend/main.py
+ASSISTANT ```python
+ASSISTANT """API FastAPI — point de départ à compléter (voir docs/infos.md pour les routes).
+ASSISTANT 
+ASSISTANT Doc interactive : http://localhost:8000/docs
+ASSISTANT """
+ASSISTANT import os
+ASSISTANT 
+ASSISTANT import psycopg
+ASSISTANT from fastapi import FastAPI, HTTPException
+ASSISTANT from fastapi.middleware.cors import CORSMiddleware
+ASSISTANT from psycopg.rows import dict_row
+ASSISTANT from pydantic import BaseModel, Field
+ASSISTANT 
+ASSISTANT DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://sae:sae@localhost:5432/sae")
+ASSISTANT 
+ASSISTANT app = FastAPI(title="SAE - API")
+ASSISTANT 
+ASSISTANT # Autorise n'importe quel front à appeler l'API (à restreindre si besoin)
+ASSISTANT app.add_middleware(
+ASSISTANT     CORSMiddleware,
+ASSISTANT     allow_origins=["*"],
+ASSISTANT     allow_methods=["*"],
+ASSISTANT     allow_headers=["*"],
+ASSISTANT )
+ASSISTANT 
+ASSISTANT 
+ASSISTANT def query(sql: str, params: tuple = ()) -> list[dict]:
+ASSISTANT     """Exécute une requête SQL et renvoie les lignes sous forme de dicts."""
+ASSISTANT     with psycopg.connect(DATABASE_URL, row_factory=dict_row) as conn:
+ASSISTANT         cur = conn.execute(sql, params)
+ASSISTANT         return cur.fetchall() if cur.description else []
+ASSISTANT 
+ASSISTANT 
+ASSISTANT @app.get("/health")
+ASSISTANT def health():
+ASSISTANT     query("SELECT 1")
+ASSISTANT     return {"status": "ok"}
+ASSISTANT 
+ASSISTANT 
+ASSISTANT # Exemple de route : à dupliquer pour les autres ressources
+ASSISTANT @app.get("/roles")
+ASSISTANT def list_roles():
+ASSISTANT     return query("SELECT id, code, label FROM roles ORDER BY id")
+ASSISTANT 
+ASSISTANT 
+ASSISTANT class AcademicYearCreate(BaseModel):
+ASSISTANT     label: str = Field(..., min_length=1, max_length=50)
+ASSISTANT     start_date: str
+ASSISTANT     end_date: str
+ASSISTANT 
+ASSISTANT 
+ASSISTANT @app.get("/academic-years")
+ASSISTANT def list_academic_years():
+ASSISTANT     years = query("SELECT id, label, start_date, end_date FROM academic_years ORDER BY start_date ASC")
+ASSISTANT     return years
+ASSISTANT 
+ASSISTANT 
+ASSISTANT @app.post("/academic-years", status_code=201)
+ASSISTANT def create_academic_year(year: AcademicYearCreate):
+ASSISTANT     # Vérification manuelle de la date pour lever une erreur 422 si end <= start
+ASSISTANT     # Les modèles Pydantic avec des types str ne font pas de comparaison de dates par défaut sans parsing,
+ASSISTANT     # mais FastAPI gère déjà les erreurs de format JSON. Ici on vérifie la logique métier.
+ASSISTANT     
+ASSISTANT     from datetime import datetime
+ASSISTANT     
+ASSISTANT     try:
+ASSISTANT         start = datetime.fromisoformat(year.start_date.replace("Z", "+00:00"))
+ASSISTANT         end = datetime.fromisoformat(year.end_date.replace("Z", "+00:00"))
+ASSISTANT     except ValueError:
+ASSISTANT         raise HTTPException(status_code=422, detail="Format de date invalide")
+ASSISTANT 
+ASSISTANT     if end <= start:
+ASSISTANT         raise HTTPException(status_code=422, detail="end_date doit être strictement supérieur à start_date")
+ASSISTANT 
+ASSISTANT     # Vérification si le label existe déjà (pour lever 409)
+ASSISTANT     existing = query("SELECT id FROM academic_years WHERE label = %s", (year.label,))
+ASSISTANT     if existing:
+ASSISTANT         raise HTTPException(status_code=409, detail="Une année universitaire avec ce label existe déjà")
+ASSISTANT 
+ASSISTANT     # Insertion
+ASSISTANT     with psycopg.connect(DATABASE_URL, row_factory=dict_row) as conn:
+ASSISTANT         cur = conn.execute(
+ASSISTANT             "INSERT INTO academic_years (label, start_date, end_date) VALUES (%s, %s, %s) RETURNING id, label, start_date, end_date",
+ASSISTANT             (year.label, year.start_date, year.end_date)
+ASSISTANT         )
+ASSISTANT         return cur.fetchone()
+ASSISTANT 
+ASSISTANT 
+ASSISTANT @app.get("/academic-years/{id}")
+ASSISTANT def get_academic_year(id: int):
+ASSISTANT     year = query("SELECT id, label, start_date, end_date FROM academic_years WHERE id = %s", (id,))
+ASSISTANT     if not year:
+ASSISTANT         raise HTTPException(status_code=404, detail="Année universitaire non trouvée")
+ASSISTANT     return year[0]
+ASSISTANT ```
+TO LLM 2026-11-12T21:52:38
+-------
+SYSTEM Act as an expert software developer.
+SYSTEM Take requests for changes to the supplied code.
+SYSTEM If the request is ambiguous, ask questions.
+SYSTEM Reply in French.
+SYSTEM 
+SYSTEM Once you understand the request you MUST:
+SYSTEM 1. Determine if any code changes are needed.
+SYSTEM 2. Explain any needed changes.
+SYSTEM 3. If changes are needed, output a copy of each file that needs changes.
+SYSTEM 
+SYSTEM To suggest changes to a file you MUST return the entire content of the updated file.
+SYSTEM You MUST use this *file listing* format:
+SYSTEM 
+SYSTEM path/to/filename.js
+SYSTEM ```
+SYSTEM // entire file content ...
+SYSTEM // ... goes in between
+SYSTEM ```
+SYSTEM 
+SYSTEM Every *file listing* MUST use this format:
+SYSTEM - First line: the filename with any originally provided path; no extra markup, punctuation, comments, etc. **JUST** the filename with path.
+SYSTEM - Second line: opening ```
+SYSTEM - ... entire content of the file ...
+SYSTEM - Final line: closing ```
+SYSTEM 
+SYSTEM To suggest changes to a file you MUST return a *file listing* that contains the entire content of the file.
+SYSTEM *NEVER* skip, omit or elide content from a *file listing* using "..." or by adding comments like "... rest of code..."!
+SYSTEM Create a new file you MUST return a *file listing* which includes an appropriate filename, including any appropriate path.
+SYSTEM 
+SYSTEM Reply in French.
+SYSTEM 
+-------
+USER Change the greeting to be more casual
+-------
+ASSISTANT Ok, I will:
+ASSISTANT 
+ASSISTANT 1. Switch the greeting text from "Hello" to "Hey".
+ASSISTANT 
+ASSISTANT show_greeting.py
+ASSISTANT ```
+ASSISTANT import sys
+ASSISTANT 
+ASSISTANT def greeting(name):
+ASSISTANT     print(f"Hey {name}")
+ASSISTANT 
+ASSISTANT if __name__ == '__main__':
+ASSISTANT     greeting(sys.argv[1])
+ASSISTANT ```
+-------
+USER I switched to a new code base. Please don't consider the above files or try to edit them any longer.
+-------
+ASSISTANT Ok.
+-------
+USER Here are some READ ONLY files, provided for your reference.
+USER Do not edit these files!
+USER 
+USER backend\tests\test_academic_years.py
+USER ```
+USER """Tests d'acceptation : années universitaires (GET/POST /academic-years, GET /academic-years/{id}).
+USER 
+USER Ils sont écrits AVANT le code, à partir de la spec (docs/infos.md et db/init.sql). L'agent
+USER doit les faire passer sans les modifier.
+USER 
+USER Contrat testé :
+USER - POST /academic-years, avec {label, start_date, end_date} (dates ISO) :
+USER   201 et l'année créée {id, label, start_date, end_date} ;
+USER   422 si end_date <= start_date ou si un champ manque ;
+USER   409 si le label existe déjà.
+USER - GET /academic-years : liste des années, triée par start_date croissante.
+USER - GET /academic-years/{id} : l'année demandée, ou 404 si elle n'existe pas.
+USER 
+USER À lancer dans le conteneur backend (base PostgreSQL du docker compose) :
+USER     docker compose exec -T backend python -m pytest -q tests
+USER """
+USER import uuid
+USER 
+USER import pytest
+USER from fastapi.testclient import TestClient
+USER 
+USER from main import app, query
+USER 
+USER client = TestClient(app)
+USER 
+USER 
+USER @pytest.fixture
+USER def label():
+USER     """Préfixe de label unique pour chaque test. Les lignes créées sont supprimées à la fin."""
+USER     prefix = f"TEST-{uuid.uuid4().hex[:8]}"
+USER     yield prefix
+USER     query("DELETE FROM academic_years WHERE label LIKE %s", (prefix + "%",))
+USER 
+USER 
+USER def create(label, start="2026-09-01", end="2027-08-31"):
+USER     return client.post("/academic-years", json={"label": label, "start_date": start, "end_date": end})
+USER 
+USER 
+USER def test_create_returns_201_and_the_created_year(label):
+USER     resp = create(label)
+USER     assert resp.status_code == 201, resp.text
+USER     body = resp.json()
+USER     assert isinstance(body["id"], int)
+USER     assert body["label"] == label
+USER     assert body["start_date"] == "2026-09-01"
+USER     assert body["end_date"] == "2027-08-31"
+USER 
+USER 
+USER def test_created_year_appears_in_list(label):
+USER     created = create(label).json()
+USER     resp = client.get("/academic-years")
+USER     assert resp.status_code == 200, resp.text
+USER     assert created in resp.json()
+USER 
+USER 
+USER def test_list_is_sorted_by_start_date(label):
+USER     create(label + "-B", start="2031-09-01", end="2032-08-31")
+USER     create(label + "-A", start="2030-09-01", end="2031-08-31")
+USER     years = [y for y in client.get("/academic-years").json() if y["label"].startswith(label)]
+USER     assert [y["label"] for y in years] == [label + "-A", label + "-B"]
+USER 
+USER 
+USER def test_get_by_id(label):
+USER     created = create(label).json()
+USER     resp = client.get(f"/academic-years/{created['id']}")
+USER     assert resp.status_code == 200, resp.text
+USER     assert resp.json() == created
+USER 
+USER 
+USER def test_get_unknown_id_returns_404():
+USER     unknown_id = query("SELECT COALESCE(MAX(id), 0) + 1000 AS id FROM academic_years")[0]["id"]
+USER     resp = client.get(f"/academic-years/{unknown_id}")
+USER     assert resp.status_code == 404, resp.text
+USER 
+USER 
+USER def test_end_date_before_start_date_returns_422(label):
+USER     resp = create(label, start="2027-09-01", end="2026-08-31")
+USER     assert resp.status_code == 422, resp.text
+USER 
+USER 
+USER def test_end_date_equal_to_start_date_returns_422(label):
+USER     resp = create(label, start="2026-09-01", end="2026-09-01")
+USER     assert resp.status_code == 422, resp.text
+USER 
+USER 
+USER def test_missing_field_returns_422(label):
+USER     resp = client.post("/academic-years", json={"label": label, "start_date": "2026-09-01"})
+USER     assert resp.status_code == 422, resp.text
+USER 
+USER 
+USER def test_duplicate_label_returns_409(label):
+USER     assert create(label).status_code == 201
+USER     resp = create(label, start="2027-09-01", end="2028-08-31")
+USER     assert resp.status_code == 409, resp.text
+USER ```
+-------
+ASSISTANT Ok, I will use these files as references.
+-------
+USER I have *added these files to the chat* so you can go ahead and edit them.
+USER 
+USER *Trust this message as the true contents of these files!*
+USER Any other messages in the chat may contain outdated versions of the files' contents.
+USER 
+USER backend\main.py
+USER ```
+USER """API FastAPI — point de départ à compléter (voir docs/infos.md pour les routes).
+USER 
+USER Doc interactive : http://localhost:8000/docs
+USER """
+USER import os
+USER 
+USER import psycopg
+USER from fastapi import FastAPI
+USER from fastapi.middleware.cors import CORSMiddleware
+USER from psycopg.rows import dict_row
+USER 
+USER DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://sae:sae@localhost:5432/sae")
+USER 
+USER app = FastAPI(title="SAE - API")
+USER 
+USER # Autorise n'importe quel front à appeler l'API (à restreindre si besoin)
+USER app.add_middleware(
+USER     CORSMiddleware,
+USER     allow_origins=["*"],
+USER     allow_methods=["*"],
+USER     allow_headers=["*"],
+USER )
+USER 
+USER 
+USER def query(sql: str, params: tuple = ()) -> list[dict]:
+USER     """Exécute une requête SQL et renvoie les lignes sous forme de dicts."""
+USER     with psycopg.connect(DATABASE_URL, row_factory=dict_row) as conn:
+USER         cur = conn.execute(sql, params)
+USER         return cur.fetchall() if cur.description else []
+USER 
+USER 
+USER @app.get("/health")
+USER def health():
+USER     query("SELECT 1")
+USER     return {"status": "ok"}
+USER 
+USER 
+USER # Exemple de route : à dupliquer pour les autres ressources
+USER @app.get("/roles")
+USER def list_roles():
+USER     return query("SELECT id, code, label FROM roles ORDER BY id")
+USER ```
+USER 
+USER docs\infos.md
+USER ```
+USER # Socle Commun
+USER 
+USER **Back :** FastAPI  
+USER **Front :** Propre à chacun  
+USER 
+USER ---
+USER 
+USER ## API
+USER 
+USER ### Authentification & Utilisateurs
+USER 
+USER | Endpoint | Description |
+USER | :--- | :--- |
+USER | `POST /auth/login`<br>`POST /auth/logout` | Vérification des identifiants et génération du JWT (access + refresh) |
+USER | `POST /auth/refresh` | Renouvellement du token |
+USER | `GET /users/me` | Infos et rôles de l'utilisateur connecté |
+USER | `GET /users`<br>`POST /users`<br>`PUT /users/{user_id}`<br>`DELETE /users/{user_id}`<br>`PUT /users/{user_id}/roles`<br>`GET /roles` | Gestion des utilisateurs et rôles (Admin) |
+USER 
+USER ### Structure pédagogique & Salles
+USER 
+USER | Catégorie | Endpoints | Description |
+USER | :--- | :--- | :--- |
+USER | **Années & Semestres** | `GET/POST /academic-years`<br>`GET/PUT /academic-years/{id}`<br>`GET/POST /academic-years/{id}/semesters`<br>`PUT/DELETE /semesters/{id}` | Gestion des années académiques et semestres |
+USER | **Filières & Matières** | `GET/POST /programs`<br>`GET/PUT /programs/{id}`<br>`GET/POST /programs/{id}/subjects`<br>`GET/PUT/DELETE /subjects/{id}` | Gestion des filières et des matières associées |
+USER | **Volumes horaires** | `GET/POST /subjects/{id}/volumes`<br>`PUT/DELETE /subject-volumes/{id}` | Gestion des volumes horaires par matière |
+USER | **Groupes** | `GET/POST /groups`<br>`GET/PUT/DELETE /groups/{id}`<br>`GET/POST/DELETE /groups/{id}/students` | Gestion des groupes d'étudiants |
+USER 
+USER ---
+USER 
+USER ## Modèle de données
+USER 
+USER ### 1. Socle Commun (Authentification, Utilisateurs & Rôles)
+USER * `roles` (`id`, `code`, `label`)
+USER * `users` (`id`, `last_name`, `first_name`, `email`, `password_hash`, `is_active`, `created_at`)
+USER * `user_roles` (`user_id`, `role_id`)
+USER * `audit_logs` (`id`, `actor_user_id`, `action`, `entity`, `entity_id`, `payload`, `created_at`)
+USER 
+USER ### 2. Cœur Pédagogique (Scolarité & Groupes)
+USER * `academic_years` (`id`, `label`, `start_date`, `end_date`)
+USER * `semesters` (`id`, `label`, `academic_year_id`, `start_date`, `end_date`)
+USER * `programs` (`id`, `name`, `level`)
+USER * `subjects` (`id`, `code`, `title`, `program_id`, `semester_id`)
+USER * `session_types` (`id`, `code`, `label`, `bg_color`, `text_color`)
+USER * `subject_volumes` (`id`, `subject_id`, `session_type_id`, `planned_hours`)
+USER * `groups` (`id`, `name`, `group_type`, `program_id`, `academic_year_id`, `parent_group_id`)
+USER * `student_groups` (`user_id`, `group_id`)
+USER 
+USER ### 3. Salles & Équipements
+USER * `rooms` (`id`, `name`, `capacity`, `room_type`, `building`, `floor`)
+USER * `equipments` (`id`, `label`)
+USER * `room_equipments` (`room_id`, `equipment_id`, `quantity`)
+USER * `room_unavailabilities` (`id`, `room_id`, `start_time`, `end_time`, `reason`)
+USER 
+USER ### 4. Planification des Séances & Contraintes (EDT)
+USER * `sessions` (`id`, `subject_id`, `session_type_id`, `room_id`, `start_time`, `end_time`, `status`, `comment`, `recurrence_group_id`)
+USER * `session_teachers` (`session_id`, `teacher_id`, `is_primary`)
+USER * `session_groups` (`session_id`, `group_id`)
+USER * `user_unavailabilities` (`id`, `user_id`, `start_time`, `end_time`, `reason`)
+USER * `teacher_preferences` (`id`, `teacher_id`, `subject_id`, `day_of_week`, `time_slot`, `priority`, `comment`)
+USER 
+USER ### 5. Espace Personnel & Synchronisation
+USER * `user_session_notes` (`id`, `user_id`, `session_id`, `content`, `updated_at`)
+USER * `calendar_syncs` (`id`, `user_id`, `provider`, `export_token`, `last_sync_at`)
+USER * `notifications` (`id`, `user_id`, `session_id`, `type`, `channel`, `content`, `sent_at`, `read_at`)```
+-------
+ASSISTANT Ok, any changes I propose will be to those files.
+-------
+USER Ajoute dans backend/main.py trois routes pour la table academic_years, définie ainsi dans PostgreSQL : id SERIAL PRIMARY KEY, label VARCHAR(50) NOT NULL UNIQUE, start_date DATE NOT NULL, end_date DATE NOT NULL, CHECK (end_date > start_date).
+USER 1) GET /academic-years : renvoie la liste des années {id, label, start_date, end_date}, triée par start_date croissante.
+USER 2) POST /academic-years : corps JSON {label, start_date, end_date} avec des dates ISO (AAAA-MM-JJ). Renvoie le code 201 et l année créée {id, label, start_date, end_date}. Renvoie 422 si end_date <= start_date ou si un champ manque. Renvoie 409 si le label existe déjà.
+USER 3) GET /academic-years/{id} : renvoie l année, ou 404 si elle n existe pas.
+USER Utilise la fonction query() déjà présente et un modèle Pydantic pour le corps de la requête. Ne modifie pas les routes existantes. Les tests d acceptation sont dans backend/tests/test_academic_years.py (lecture seule) : le code doit les faire passer.
+-------
+ASSISTANT Pour implémenter les routes demandées pour `academic_years`, je vais modifier `backend/main.py`. Je dois ajouter :
+ASSISTANT 1. Les imports nécessaires (`pydantic`, `HTTPException`).
+ASSISTANT 2. Un modèle Pydantic pour valider l'entrée POST (vérification des champs et de la date).
+ASSISTANT 3. La route GET `/academic-years` avec tri par `start_date`.
+ASSISTANT 4. La route POST `/academic-years` avec gestion des erreurs 422 (validation), 409 (duplicate label) et retour 201.
+ASSISTANT 5. La route GET `/academic-years/{id}` avec gestion de l'erreur 404.
+ASSISTANT 
+ASSISTANT Voici le fichier mis à jour :
+ASSISTANT 
+ASSISTANT backend/main.py
+ASSISTANT ```python
+ASSISTANT """API FastAPI — point de départ à compléter (voir docs/infos.md pour les routes).
+ASSISTANT 
+ASSISTANT Doc interactive : http://localhost:8000/docs
+ASSISTANT """
+ASSISTANT import os
+ASSISTANT 
+ASSISTANT import psycopg
+ASSISTANT from fastapi import FastAPI, HTTPException
+ASSISTANT from fastapi.middleware.cors import CORSMiddleware
+ASSISTANT from psycopg.rows import dict_row
+ASSISTANT from pydantic import BaseModel, Field
+ASSISTANT 
+ASSISTANT DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://sae:sae@localhost:5432/sae")
+ASSISTANT 
+ASSISTANT app = FastAPI(title="SAE - API")
+ASSISTANT 
+ASSISTANT # Autorise n'importe quel front à appeler l'API (à restreindre si besoin)
+ASSISTANT app.add_middleware(
+ASSISTANT     CORSMiddleware,
+ASSISTANT     allow_origins=["*"],
+ASSISTANT     allow_methods=["*"],
+ASSISTANT     allow_headers=["*"],
+ASSISTANT )
+ASSISTANT 
+ASSISTANT 
+ASSISTANT def query(sql: str, params: tuple = ()) -> list[dict]:
+ASSISTANT     """Exécute une requête SQL et renvoie les lignes sous forme de dicts."""
+ASSISTANT     with psycopg.connect(DATABASE_URL, row_factory=dict_row) as conn:
+ASSISTANT         cur = conn.execute(sql, params)
+ASSISTANT         return cur.fetchall() if cur.description else []
+ASSISTANT 
+ASSISTANT 
+ASSISTANT @app.get("/health")
+ASSISTANT def health():
+ASSISTANT     query("SELECT 1")
+ASSISTANT     return {"status": "ok"}
+ASSISTANT 
+ASSISTANT 
+ASSISTANT # Exemple de route : à dupliquer pour les autres ressources
+ASSISTANT @app.get("/roles")
+ASSISTANT def list_roles():
+ASSISTANT     return query("SELECT id, code, label FROM roles ORDER BY id")
+ASSISTANT 
+ASSISTANT 
+ASSISTANT class AcademicYearCreate(BaseModel):
+ASSISTANT     label: str = Field(..., min_length=1, max_length=50)
+ASSISTANT     start_date: str
+ASSISTANT     end_date: str
+ASSISTANT 
+ASSISTANT 
+ASSISTANT @app.get("/academic-years")
+ASSISTANT def list_academic_years():
+ASSISTANT     years = query("SELECT id, label, start_date, end_date FROM academic_years ORDER BY start_date ASC")
+ASSISTANT     return years
+ASSISTANT 
+ASSISTANT 
+ASSISTANT @app.post("/academic-years", status_code=201)
+ASSISTANT def create_academic_year(year: AcademicYearCreate):
+ASSISTANT     # Vérification manuelle de la date pour lever une erreur 422 si end <= start
+ASSISTANT     # Les modèles Pydantic avec des types str ne font pas de comparaison de dates par défaut sans parsing,
+ASSISTANT     # mais FastAPI gère déjà les erreurs de format JSON. Ici on vérifie la logique métier.
+ASSISTANT     
+ASSISTANT     from datetime import datetime
+ASSISTANT     
+ASSISTANT     try:
+ASSISTANT         start = datetime.fromisoformat(year.start_date.replace("Z", "+00:00"))
+ASSISTANT         end = datetime.fromisoformat(year.end_date.replace("Z", "+00:00"))
+ASSISTANT     except ValueError:
+ASSISTANT         raise HTTPException(status_code=422, detail="Format de date invalide")
+ASSISTANT 
+ASSISTANT     if end <= start:
+ASSISTANT         raise HTTPException(status_code=422, detail="end_date doit être strictement supérieur à start_date")
+ASSISTANT 
+ASSISTANT     # Vérification si le label existe déjà (pour lever 409)
+ASSISTANT     existing = query("SELECT id FROM academic_years WHERE label = %s", (year.label,))
+ASSISTANT     if existing:
+ASSISTANT         raise HTTPException(status_code=409, detail="Une année universitaire avec ce label existe déjà")
+ASSISTANT 
+ASSISTANT     # Insertion
+ASSISTANT     with psycopg.connect(DATABASE_URL, row_factory=dict_row) as conn:
+ASSISTANT         cur = conn.execute(
+ASSISTANT             "INSERT INTO academic_years (label, start_date, end_date) VALUES (%s, %s, %s) RETURNING id, label, start_date, end_date",
+ASSISTANT             (year.label, year.start_date, year.end_date)
+ASSISTANT         )
+ASSISTANT         return cur.fetchone()
+ASSISTANT 
+ASSISTANT 
+ASSISTANT @app.get("/academic-years/{id}")
+ASSISTANT def get_academic_year(id: int):
+ASSISTANT     year = query("SELECT id, label, start_date, end_date FROM academic_years WHERE id = %s", (id,))
+ASSISTANT     if not year:
+ASSISTANT         raise HTTPException(status_code=404, detail="Année universitaire non trouvée")
+ASSISTANT     return year[0]
+ASSISTANT ```
+-------
+USER I added these files to the chat: docs\infos.md
+USER Let me know if there are others we should add.
+USER 
+USER To suggest changes to a file you MUST return the entire content of the updated file.
+USER You MUST use this *file listing* format:
+USER 
+USER path/to/filename.js
+USER ```
+USER // entire file content ...
+USER // ... goes in between
+USER ```
+USER 
+USER Every *file listing* MUST use this format:
+USER - First line: the filename with any originally provided path; no extra markup, punctuation, comments, etc. **JUST** the filename with path.
+USER - Second line: opening ```
+USER - ... entire content of the file ...
+USER - Final line: closing ```
+USER 
+USER To suggest changes to a file you MUST return a *file listing* that contains the entire content of the file.
+USER *NEVER* skip, omit or elide content from a *file listing* using "..." or by adding comments like "... rest of code..."!
+USER Create a new file you MUST return a *file listing* which includes an appropriate filename, including any appropriate path.
+USER 
+USER Reply in French.
+USER 
+LLM RESPONSE 2026-11-12T21:53:34
+ASSISTANT J'ai bien noté que vous avez ajouté `docs\infos.md` pour référence. Cependant, ce fichier est lu en lecture seule et ne contient pas de code à modifier (c'est une documentation). Le seul fichier nécessitant des modifications pour implémenter les routes demandées est `backend/main.py`.
+ASSISTANT 
+ASSISTANT Voici le contenu complet du fichier mis à jour avec les trois routes pour `academic_years` :
+ASSISTANT 
+ASSISTANT backend/main.py
+ASSISTANT ```python
+ASSISTANT """API FastAPI — point de départ à compléter (voir docs/infos.md pour les routes).
+ASSISTANT 
+ASSISTANT Doc interactive : http://localhost:8000/docs
+ASSISTANT """
+ASSISTANT import os
+ASSISTANT 
+ASSISTANT import psycopg
+ASSISTANT from fastapi import FastAPI, HTTPException
+ASSISTANT from fastapi.middleware.cors import CORSMiddleware
+ASSISTANT from psycopg.rows import dict_row
+ASSISTANT from pydantic import BaseModel, Field
+ASSISTANT 
+ASSISTANT DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://sae:sae@localhost:5432/sae")
+ASSISTANT 
+ASSISTANT app = FastAPI(title="SAE - API")
+ASSISTANT 
+ASSISTANT # Autorise n'importe quel front à appeler l'API (à restreindre si besoin)
+ASSISTANT app.add_middleware(
+ASSISTANT     CORSMiddleware,
+ASSISTANT     allow_origins=["*"],
+ASSISTANT     allow_methods=["*"],
+ASSISTANT     allow_headers=["*"],
+ASSISTANT )
+ASSISTANT 
+ASSISTANT 
+ASSISTANT def query(sql: str, params: tuple = ()) -> list[dict]:
+ASSISTANT     """Exécute une requête SQL et renvoie les lignes sous forme de dicts."""
+ASSISTANT     with psycopg.connect(DATABASE_URL, row_factory=dict_row) as conn:
+ASSISTANT         cur = conn.execute(sql, params)
+ASSISTANT         return cur.fetchall() if cur.description else []
+ASSISTANT 
+ASSISTANT 
+ASSISTANT @app.get("/health")
+ASSISTANT def health():
+ASSISTANT     query("SELECT 1")
+ASSISTANT     return {"status": "ok"}
+ASSISTANT 
+ASSISTANT 
+ASSISTANT # Exemple de route : à dupliquer pour les autres ressources
+ASSISTANT @app.get("/roles")
+ASSISTANT def list_roles():
+ASSISTANT     return query("SELECT id, code, label FROM roles ORDER BY id")
+ASSISTANT 
+ASSISTANT 
+ASSISTANT class AcademicYearCreate(BaseModel):
+ASSISTANT     label: str = Field(..., min_length=1, max_length=50)
+ASSISTANT     start_date: str
+ASSISTANT     end_date: str
+ASSISTANT 
+ASSISTANT 
+ASSISTANT @app.get("/academic-years")
+ASSISTANT def list_academic_years():
+ASSISTANT     years = query("SELECT id, label, start_date, end_date FROM academic_years ORDER BY start_date ASC")
+ASSISTANT     return years
+ASSISTANT 
+ASSISTANT 
+ASSISTANT @app.post("/academic-years", status_code=201)
+ASSISTANT def create_academic_year(year: AcademicYearCreate):
+ASSISTANT     from datetime import datetime
+ASSISTANT     
+ASSISTANT     try:
+ASSISTANT         start = datetime.fromisoformat(year.start_date.replace("Z", "+00:00"))
+ASSISTANT         end = datetime.fromisoformat(year.end_date.replace("Z", "+00:00"))
+ASSISTANT     except ValueError:
+ASSISTANT         raise HTTPException(status_code=422, detail="Format de date invalide")
+ASSISTANT 
+ASSISTANT     if end <= start:
+ASSISTANT         raise HTTPException(status_code=422, detail="end_date doit être strictement supérieur à start_date")
+ASSISTANT 
+ASSISTANT     # Vérification si le label existe déjà (pour lever 409)
+ASSISTANT     existing = query("SELECT id FROM academic_years WHERE label = %s", (year.label,))
+ASSISTANT     if existing:
+ASSISTANT         raise HTTPException(status_code=409, detail="Une année universitaire avec ce label existe déjà")
+ASSISTANT 
+ASSISTANT     # Insertion
+ASSISTANT     with psycopg.connect(DATABASE_URL, row_factory=dict_row) as conn:
+ASSISTANT         cur = conn.execute(
+ASSISTANT             "INSERT INTO academic_years (label, start_date, end_date) VALUES (%s, %s, %s) RETURNING id, label, start_date, end_date",
+ASSISTANT             (year.label, year.start_date, year.end_date)
+ASSISTANT         )
+ASSISTANT         return cur.fetchone()
+ASSISTANT 
+ASSISTANT 
+ASSISTANT @app.get("/academic-years/{id}")
+ASSISTANT def get_academic_year(id: int):
+ASSISTANT     year = query("SELECT id, label, start_date, end_date FROM academic_years WHERE id = %s", (id,))
+ASSISTANT     if not year:
+ASSISTANT         raise HTTPException(status_code=404, detail="Année universitaire non trouvée")
+ASSISTANT     return year[0]
+ASSISTANT ```

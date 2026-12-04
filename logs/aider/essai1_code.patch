@@ -1,0 +1,177 @@
+diff --git a/backend/main.py b/backend/main.py
+index 8635f35..2a7f523 100644
+--- a/backend/main.py
++++ b/backend/main.py
+@@ -5,9 +5,10 @@ Doc interactive : http://localhost:8000/docs
+ import os
+ 
+ import psycopg
+-from fastapi import FastAPI
++from fastapi import FastAPI, HTTPException
+ from fastapi.middleware.cors import CORSMiddleware
+ from psycopg.rows import dict_row
++from pydantic import BaseModel, Field
+ 
+ DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://sae:sae@localhost:5432/sae")
+ 
+@@ -39,3 +40,50 @@ def health():
+ @app.get("/roles")
+ def list_roles():
+     return query("SELECT id, code, label FROM roles ORDER BY id")
++
++
++class AcademicYearCreate(BaseModel):
++    label: str = Field(..., min_length=1, max_length=50)
++    start_date: str
++    end_date: str
++
++
++@app.get("/academic-years")
++def list_academic_years():
++    years = query("SELECT id, label, start_date, end_date FROM academic_years ORDER BY start_date ASC")
++    return years
++
++
++@app.post("/academic-years", status_code=201)
++def create_academic_year(year: AcademicYearCreate):
++    from datetime import datetime
++    
++    try:
++        start = datetime.fromisoformat(year.start_date.replace("Z", "+00:00"))
++        end = datetime.fromisoformat(year.end_date.replace("Z", "+00:00"))
++    except ValueError:
++        raise HTTPException(status_code=422, detail="Format de date invalide")
++
++    if end <= start:
++        raise HTTPException(status_code=422, detail="end_date doit être strictement supérieur à start_date")
++
++    # Vérification si le label existe déjà (pour lever 409)
++    existing = query("SELECT id FROM academic_years WHERE label = %s", (year.label,))
++    if existing:
++        raise HTTPException(status_code=409, detail="Une année universitaire avec ce label existe déjà")
++
++    # Insertion
++    with psycopg.connect(DATABASE_URL, row_factory=dict_row) as conn:
++        cur = conn.execute(
++            "INSERT INTO academic_years (label, start_date, end_date) VALUES (%s, %s, %s) RETURNING id, label, start_date, end_date",
++            (year.label, year.start_date, year.end_date)
++        )
++        return cur.fetchone()
++
++
++@app.get("/academic-years/{id}")
++def get_academic_year(id: int):
++    year = query("SELECT id, label, start_date, end_date FROM academic_years WHERE id = %s", (id,))
++    if not year:
++        raise HTTPException(status_code=404, detail="Année universitaire non trouvée")
++    return year[0]
+diff --git a/backend/requirements.txt b/backend/requirements.txt
+index 7f65dae..019be65 100644
+--- a/backend/requirements.txt
++++ b/backend/requirements.txt
+@@ -1,3 +1,5 @@
+ fastapi
+ uvicorn[standard]
+ psycopg[binary]
++pytest
++httpx
+diff --git a/backend/tests/test_academic_years.py b/backend/tests/test_academic_years.py
+new file mode 100644
+index 0000000..27aa37d
+--- /dev/null
++++ b/backend/tests/test_academic_years.py
+@@ -0,0 +1,94 @@
++"""Tests d'acceptation : années universitaires (GET/POST /academic-years, GET /academic-years/{id}).
++
++Ils sont écrits AVANT le code, à partir de la spec (docs/infos.md et db/init.sql). L'agent
++doit les faire passer sans les modifier.
++
++Contrat testé :
++- POST /academic-years, avec {label, start_date, end_date} (dates ISO) :
++  201 et l'année créée {id, label, start_date, end_date} ;
++  422 si end_date <= start_date ou si un champ manque ;
++  409 si le label existe déjà.
++- GET /academic-years : liste des années, triée par start_date croissante.
++- GET /academic-years/{id} : l'année demandée, ou 404 si elle n'existe pas.
++
++À lancer dans le conteneur backend (base PostgreSQL du docker compose) :
++    docker compose exec -T backend python -m pytest -q tests
++"""
++import uuid
++
++import pytest
++from fastapi.testclient import TestClient
++
++from main import app, query
++
++client = TestClient(app)
++
++
++@pytest.fixture
++def label():
++    """Préfixe de label unique pour chaque test. Les lignes créées sont supprimées à la fin."""
++    prefix = f"TEST-{uuid.uuid4().hex[:8]}"
++    yield prefix
++    query("DELETE FROM academic_years WHERE label LIKE %s", (prefix + "%",))
++
++
++def create(label, start="2026-09-01", end="2027-08-31"):
++    return client.post("/academic-years", json={"label": label, "start_date": start, "end_date": end})
++
++
++def test_create_returns_201_and_the_created_year(label):
++    resp = create(label)
++    assert resp.status_code == 201, resp.text
++    body = resp.json()
++    assert isinstance(body["id"], int)
++    assert body["label"] == label
++    assert body["start_date"] == "2026-09-01"
++    assert body["end_date"] == "2027-08-31"
++
++
++def test_created_year_appears_in_list(label):
++    created = create(label).json()
++    resp = client.get("/academic-years")
++    assert resp.status_code == 200, resp.text
++    assert created in resp.json()
++
++
++def test_list_is_sorted_by_start_date(label):
++    create(label + "-B", start="2031-09-01", end="2032-08-31")
++    create(label + "-A", start="2030-09-01", end="2031-08-31")
++    years = [y for y in client.get("/academic-years").json() if y["label"].startswith(label)]
++    assert [y["label"] for y in years] == [label + "-A", label + "-B"]
++
++
++def test_get_by_id(label):
++    created = create(label).json()
++    resp = client.get(f"/academic-years/{created['id']}")
++    assert resp.status_code == 200, resp.text
++    assert resp.json() == created
++
++
++def test_get_unknown_id_returns_404():
++    unknown_id = query("SELECT COALESCE(MAX(id), 0) + 1000 AS id FROM academic_years")[0]["id"]
++    resp = client.get(f"/academic-years/{unknown_id}")
++    assert resp.status_code == 404, resp.text
++
++
++def test_end_date_before_start_date_returns_422(label):
++    resp = create(label, start="2027-09-01", end="2026-08-31")
++    assert resp.status_code == 422, resp.text
++
++
++def test_end_date_equal_to_start_date_returns_422(label):
++    resp = create(label, start="2026-09-01", end="2026-09-01")
++    assert resp.status_code == 422, resp.text
++
++
++def test_missing_field_returns_422(label):
++    resp = client.post("/academic-years", json={"label": label, "start_date": "2026-09-01"})
++    assert resp.status_code == 422, resp.text
++
++
++def test_duplicate_label_returns_409(label):
++    assert create(label).status_code == 201
++    resp = create(label, start="2027-09-01", end="2028-08-31")
++    assert resp.status_code == 409, resp.text

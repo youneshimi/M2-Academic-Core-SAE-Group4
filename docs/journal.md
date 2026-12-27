@@ -229,7 +229,7 @@ Les décisions importantes vont aussi dans le tableau « Décisions » en bas, a
 
 - **Qui :** El Mehdi, _à confirmer_.
 - **Durée :** _à compléter_
-- **Outils d'IA :** Claude Code (Opus 5.6), pour relire les grilles des groupes 1, 3 et 4, adapter la nôtre et vérifier les transcripts.
+- **Outils d'IA :** Claude Code (Opus 5.6, puis Opus 5.5), pour relire les grilles des groupes 1, 3 et 4, adapter la nôtre et vérifier les transcripts. Ce travail sur les documents n'est pas un run mesuré.
 
 ### Ce qui a été fait
 
@@ -248,11 +248,16 @@ Les décisions importantes vont aussi dans le tableau « Décisions » en bas, a
 - **M'hand a fait la même fusion du dépôt commun** le 2026-12-26, sur `mhand_dev`. Le contenu est identique à celui de notre commit `ba93ac7`. Une seule des deux branches doit apporter le login dans `main`.
 - **À retenir :** le même travail a été fait deux fois. Il faut annoncer qui prend quoi avant de commencer.
 
+### Réglé le même jour
+
+- **Le prof a accepté Claude Code** à la place du modèle local. _Date et forme de l'accord à compléter (oral, mail…)._
+- **Le modèle de référence est Opus 5.5**, fixé par son identifiant exact avec `/model claude-opus-5-5`. Aucun ticket n'avait encore été mesuré, donc aucune mesure n'est à refaire.
+- `docs/architecture-agentique.md` et `docs/metriques-groupe4.md` sont mis à jour.
+
 ### Prochaines étapes
 
 - Valider la grille dans le groupe, puis la recopier dans le document commun.
 - Demander au groupe 3 son script `tokens.py`, pour compter de la même façon.
-- Choisir le modèle de référence, et obtenir l'accord du prof.
 - Décider qui code `/departments`, et créer le sous-agent codeur.
 
 ---
@@ -263,6 +268,6 @@ Les décisions importantes vont aussi dans le tableau « Décisions » en bas, a
 | :--- | :--- | :--- | :--- |
 | 2026-11-20 | 60 tests d'acceptation communs avec le groupe 1, écrits avant le code | Les mêmes tests pour le groupe classique et le groupe agentique rendent les métriques comparables | Des tests écrits par notre agent testeur |
 | _à dater_ (grille de métriques) | Une tâche = une route du contrat = un ticket = une PR. Un sprint = les dates du tableau GitHub Projects | Une unité de mesure commune avec les autres groupes | n/a |
-| 2026-12-04 (**à valider** en groupe et avec le prof) | Claude Code, avec l'abonnement Claude Pro, orchestre des sous-agents. Modèle prévu : Opus 5.5 ; provisoirement Fable 5.2 | _À compléter par le groupe._ Faits constatés : le serveur local ne démarre plus sur le poste de référence, et le modèle local a montré ses limites en phase 1 | L'outillage local de la phase 1, arrêté |
+| 2026-12-04 (accepté par le prof, signalé le 2026-12-27 ; **à valider** en groupe) | Claude Code, avec l'abonnement Claude Pro, orchestre des sous-agents. Modèle de référence : Opus 5.5 (`claude-opus-5-5`), fixé le 2026-12-27 | _À compléter par le groupe._ Faits constatés : le serveur local ne démarre plus sur le poste de référence, et le modèle local a montré ses limites en phase 1 | L'outillage local de la phase 1, arrêté |
 
 **Note :** les décisions de la phase 1 et leurs alternatives écartées sont dans `docs/phase1-bilan.md`, section 6. La décision du 2026-12-04 les remplace.

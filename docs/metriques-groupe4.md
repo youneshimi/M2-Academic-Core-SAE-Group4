@@ -15,8 +15,8 @@ La grille a trois parties :
 
 | Élément | Groupe 4 |
 | :--- | :--- |
-| Agent | Claude Code, avec l'abonnement Claude Pro. **À confirmer avec le prof** : le cadrage prévoyait un modèle local, sans abonnement payant |
-| Modèle | Un modèle Claude en ligne, noté à chaque run avec son identifiant exact. Modèle prévu : Opus 5.5 (`claude-opus-5-5`), voir « Points à trancher » |
+| Agent | Claude Code, avec l'abonnement Claude Pro. Le cadrage prévoyait un modèle local : **le prof a accepté ce changement** (signalé le 2026-12-27) |
+| Modèle | **Opus 5.5**, un modèle Claude en ligne, fixé par son identifiant exact : `/model claude-opus-5-5`. Le modèle est noté à chaque run |
 | Architecture | Orchestrateur (la session Claude Code) → planificateur → testeur → codeur → relecteur → superviseur humain. 3 boucles de correction au maximum. Les sous-agents sont **à créer** dans `.claude/agents/` |
 | Droits de l'agent | Aucun commit, aucun push, aucune installation. Seul un humain commite |
 | Coût | L'abonnement (montant à noter), plus un coût en équivalent API pour se comparer au groupe 3 |
@@ -25,7 +25,9 @@ La grille a trois parties :
 
 - **Une tâche** = une route du contrat `docs/openapi-projet-A.yaml` (ou un écran du front) = un ticket = **une PR**.
 - **Un sprint** = l'intervalle de dates du tableau GitHub Projects.
-- **Un run mesuré** = une session Claude Code neuve, ouverte pour un seul ticket : l'orchestrateur et ses sous-agents. Une session qui sert à autre chose (documents, questions, ménage) n'est pas mesurée.
+- **Un run mesuré** = une session Claude Code neuve, ouverte pour un seul ticket, avec le modèle de référence `claude-opus-5-5` : l'orchestrateur et ses sous-agents.
+  - Une session qui sert à autre chose (documents, questions, ménage) n'est pas mesurée.
+  - Un run fait avec un autre modèle est noté, mais il n'entre pas dans les statistiques.
 - **Une intervention** = chaque fois que le superviseur modifie le code ou relance l'agent avec une consigne corrective.
 - **Une boucle** = une correction que l'agent fait seul après un échec des tests. Une boucle n'est donc pas une intervention.
 
@@ -223,9 +225,9 @@ Questionnaire commun aux 4 groupes, rempli **par chaque membre en fin de sprint*
 
 ## Points à trancher
 
-**Dans le groupe 4 et avec le prof**
-1. **L'accord du prof** sur Claude Code, avant de mesurer.
-2. **Le modèle de référence.** La décision du 2026-12-04 dit Opus 5.5. Mais le 2026-12-27, le raccourci `opus` de Claude Code donne `claude-opus-5-6`. Il faut choisir un modèle et le fixer par son identifiant exact, sinon il peut changer au milieu des mesures.
+**Réglés le 2026-12-27**
+- **L'accord du prof** sur Claude Code est obtenu.
+- **Le modèle de référence est Opus 5.5**, fixé par son identifiant exact (`claude-opus-5-5`). Le raccourci `/model opus` ne suffit pas : ce jour-là, il donnait Opus 5.6. Un raccourci peut changer de modèle au milieu des mesures.
 
 **Avec les autres groupes**
 1. **La définition du run mesuré**, qui parlait d'un modèle local.

@@ -1,6 +1,6 @@
 # Architecture agentique : groupe 4 (projet A)
 
-> **Brouillon v0.3, à valider en groupe et avec le prof.** La v0.3 change l'outillage (décision du 2026-12-04) : **Claude Code orchestre des sous-agents**.
+> **Brouillon v0.3, à valider en groupe.** La v0.3 change l'outillage (décision du 2026-12-04) : **Claude Code orchestre des sous-agents**. Le prof a accepté ce changement (signalé le 2026-12-27).
 >
 > Le reste ne change pas : l'unité de travail, les tests communs, les rôles, la supervision humaine et les mesures.
 >
@@ -19,10 +19,9 @@
   - Les 60 tests de `tests/projet_a/` sont écrits avant le code.
   - Aucun agent ne les modifie : ce sont eux qui rendent les deux groupes comparables.
 - **L'orchestrateur est Claude Code**, avec l'abonnement Claude Pro.
-  - Le modèle prévu est **Opus 5.5** (`claude-opus-5-5`).
-  - Provisoirement, tant que le groupe y a accès, c'est **Fable 5.2** (`claude-fable-5-2`) qui est utilisé.
+  - Le modèle de référence est **Opus 5.5**, fixé par son identifiant exact : `/model claude-opus-5-5`. Le raccourci `/model opus` ne suffit pas : le 2026-12-27, il donnait Opus 5.6.
   - Le modèle exact est noté à chaque run : c'est une variable des mesures.
-  - Ce choix est **à confirmer avec le prof** : le cadrage prévoyait un modèle local, sans abonnement payant.
+  - Le cadrage prévoyait un modèle local, sans abonnement payant. **Le prof a accepté ce changement** (signalé le 2026-12-27, _date de l'accord à compléter_).
 - **Le code du projet est envoyé à un service en ligne** pendant les runs. En phase 1, tout restait sur le poste.
 - **La phase 1** (du 2026-11-12 au 2026-12-02) utilisait un outillage local, arrêté depuis. Ce qui a été fait, mesuré et appris est dans `docs/phase1-bilan.md` : c'est un point de comparaison, jamais mélangé avec les nouvelles mesures.
 - **Les algorithmes** (la répartition) sont conçus et compris par le groupe. **Aucun appel à un LLM** dans l'application.
@@ -45,7 +44,7 @@ Définitions reprises de la grille de métriques :
     ▼
  ┌─────────────────────────────────────────┐   un humain lance la session
  │ Orchestrateur : la session Claude Code  │   et valide chaque étape
- │ (Opus 5.5 ; provisoirement Fable 5.2)   │
+ │ (Opus 5.5 : claude-opus-5-5)            │
  └─────────────────────────────────────────┘
     │  il lance un sous-agent par rôle, avec seulement ce dont il a besoin
     ▼
@@ -123,7 +122,7 @@ Définitions reprises de la grille de métriques :
 | **Un relecteur en plus des tests** | Mesuré en phase 1 : le code passait 9 tests sur 9 mais contenait 5 défauts, dont 2 bloquants, que les tests ne voyaient pas |
 | **« Terminé » ne prouve rien** | Mesuré en phase 1 : un run s'est terminé sans erreur alors qu'il n'avait rien modifié. La réussite se juge avec les tests et le diff |
 | **Un contexte contrôlé** | <ul><li>Chaque sous-agent part d'un contexte vide et ne reçoit que son entrée : le ticket, l'extrait de spec, la liste des fichiers.</li><li>Mesuré en phase 1 : un fichier ajouté automatiquement au contexte a coûté un appel inutile, puis a fait perdre une modification.</li></ul> |
-| **Le modèle est noté à chaque run, sans mélange** | Opus 5.5 est le modèle prévu et Fable 5.2 le modèle provisoire. Des runs faits avec des modèles différents ne vont pas dans la même statistique. Ceux de la phase 1 restent à part |
+| **Le modèle est noté à chaque run, sans mélange** | Opus 5.5 (`claude-opus-5-5`) est le modèle de référence. Un run fait avec un autre modèle ne va pas dans la même statistique. Ceux de la phase 1 restent à part |
 | **Le modèle de chaque sous-agent se décide par une mesure** | Un rôle simple peut utiliser un modèle plus petit et moins cher : *FrugalGPT* (Chen, Zaharia, Zou, 2023). Voir la section 9 |
 | **Aucun agent ne commite, ne pousse, ni n'installe de logiciel** | Sécurité et supervision : tout ce qui entre dans le dépôt est validé par un humain. Les agents peuvent lancer les tests et les linters |
 
@@ -131,7 +130,7 @@ Définitions reprises de la grille de métriques :
 
 | Brique | Choix | Remarque |
 | :--- | :--- | :--- |
-| Orchestrateur | Claude Code, avec l'abonnement Claude Pro. Modèle prévu : Opus 5.5 ; provisoirement Fable 5.2 | Il lance les sous-agents et s'arrête aux points de validation humaine |
+| Orchestrateur | Claude Code, avec l'abonnement Claude Pro. Modèle de référence : Opus 5.5 (`claude-opus-5-5`) | Il lance les sous-agents et s'arrête aux points de validation humaine |
 | Sous-agents | Un fichier par rôle dans `.claude/agents/`, **à créer** | Il fixe la consigne, les outils autorisés et le modèle de chaque rôle |
 | Tests | `tests/projet_a/` (60 tests, rapport JUnit) et pytest-cov ; plus tard Schemathesis | Les tests unitaires de l'algorithme sont en Python pur |
 | Qualité | ruff, radon, import-linter, vulture et knip (fichiers orphelins), SonarQube Cloud | ruff tourne dans la boucle du codeur |
@@ -178,13 +177,13 @@ La référence est la **grille de métriques du groupe 4**, dans `docs/metriques
 - Le coût réel est celui de l'abonnement Claude Pro, à noter par le groupe. Il n'est plus de 0 €.
 - On continue de mesurer les tokens et le temps.
 - Le coût en équivalent API reste indicatif. Tarifs publics relevés le 2026-11-03, à revérifier, par million de tokens en entrée et en sortie :
-  - Opus 5.5 : 4 $ et 20 $ ;
-  - Fable 5.2 : 8 $ et 40 $.
+  - Opus 5.5 : 4 $ et 20 $.
 
 **Hygiène de mesure :**
 - ouvrir une session neuve pour chaque ticket, sans contexte hérité d'un autre ticket ;
 - noter le modèle de l'orchestrateur et celui de chaque sous-agent ;
-- ne pas mélanger dans une même statistique les runs Fable 5.2, les runs Opus 5.5 et ceux de la phase 1 ;
+- vérifier le modèle avant de lancer un run (`/model claude-opus-5-5`) ;
+- ne pas mélanger dans une même statistique les runs d'un autre modèle, les runs Opus 5.5 et ceux de la phase 1 ;
 - noter si la limite d'usage de l'abonnement interrompt un run ;
 - juger la réussite avec les tests et le diff.
 
@@ -197,23 +196,23 @@ La référence est la **grille de métriques du groupe 4**, dans `docs/metriques
 
 ## 9. Questions ouvertes
 
-1. **L'accord du prof.** Le cadrage prévoyait un modèle local, sans abonnement payant. Accepte-t-il Claude Code ? C'est à régler **avant de mesurer**.
-2. **Le modèle des sous-agents.** Le même que l'orchestrateur, ou un modèle plus petit pour les rôles simples ? À décider par une mesure.
-3. **Le relecteur** doit-il utiliser un autre modèle que le codeur, pour ne pas relire son propre travail ?
-4. **Le modèle de référence.** Les tickets faits avec Fable seront-ils refaits avec Opus, ou gardés comme une série à part ? Et quel Opus : le 2026-12-27, le raccourci `opus` de Claude Code donne `claude-opus-5-6`, pas Opus 5.5. Il faut en choisir un et le fixer par son identifiant exact.
-5. **Les tokens de cache.** On propose une colonne à part, `tokens_cache`, comme le groupe 3. Il reste à vérifier avec lui qu'on compte de la même façon.
-6. **Qui lance les runs ?** L'abonnement est personnel. Le rôle de superviseur peut-il tourner entre les membres du groupe ?
-7. **Quel contrat d'authentification fait foi ?** Le code du dépôt commun et notre proposition `docs/openapi-auth.yaml` diffèrent. Il faut aligner l'un sur l'autre avec les 4 groupes, en passant par le changelog.
-8. **Le rôle du testeur**, maintenant que les tests d'acceptation sont communs : se limite-t-il aux tests complémentaires et aux tests unitaires de l'algorithme ? Dans quel dossier ?
+1. **Le modèle des sous-agents.** Le même que l'orchestrateur, ou un modèle plus petit pour les rôles simples ? À décider par une mesure.
+2. **Le relecteur** doit-il utiliser un autre modèle que le codeur, pour ne pas relire son propre travail ?
+3. **Les tokens de cache.** On propose une colonne à part, `tokens_cache`, comme le groupe 3. Il reste à vérifier avec lui qu'on compte de la même façon.
+4. **Qui lance les runs ?** L'abonnement est personnel. Le rôle de superviseur peut-il tourner entre les membres du groupe ?
+5. **Quel contrat d'authentification fait foi ?** Le code du dépôt commun et notre proposition `docs/openapi-auth.yaml` diffèrent. Il faut aligner l'un sur l'autre avec les 4 groupes, en passant par le changelog.
+6. **Le rôle du testeur**, maintenant que les tests d'acceptation sont communs : se limite-t-il aux tests complémentaires et aux tests unitaires de l'algorithme ? Dans quel dossier ?
 
 Questions réglées :
 - **Le format des tickets** (depuis la v0.1). C'est une route du contrat par ticket, suivie dans GitHub Projects, avec une PR par ticket.
 - **Les fichiers de la phase 1** (depuis la v0.3). Ils sont retirés du dépôt, et ce qui a été fait est gardé dans `docs/phase1-bilan.md`.
+- **L'accord du prof** (réglée, signalé le 2026-12-27). Il accepte Claude Code à la place du modèle local.
+- **Le modèle de référence** (réglée le 2026-12-27). C'est Opus 5.5, fixé par son identifiant exact `claude-opus-5-5`. Aucun ticket n'avait encore été mesuré : il n'y a rien à refaire.
 - **Qui implémente l'authentification du socle** (réglée le 2026-12-04). Elle est déjà codée dans le dépôt commun. Notre fork l'a récupérée par fusion.
 
 ## 10. Ordre de construction
 
-1. **Valider ce document en groupe, et obtenir l'accord du prof** sur le changement d'outil.
+1. **Valider ce document en groupe.** L'accord du prof sur le changement d'outil est obtenu.
 2. **Créer les sous-agents** dans `.claude/agents/`, dans cet ordre : codeur, relecteur, testeur, planificateur. On mesure ce que chacun apporte.
 3. **Le journal des tâches :** en-tête de `journal/taches.csv` (fait), script d'extraction des tokens et des durées depuis les transcripts, puis `journal/stats.py`.
 4. **Comparer avec la phase 1 :** relancer la consigne `tools/prompts/demo_departments.txt` avec Claude Code, et comparer avec les deux runs de la phase 1 (`docs/phase1-bilan.md`, section 4.6).

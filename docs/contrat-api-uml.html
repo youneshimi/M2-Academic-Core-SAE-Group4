@@ -49,7 +49,7 @@ ul { margin: 4pt 0; }
     <tr><td>Référent data (DE)</td><td>Mhand</td></tr>
     <tr><td>Référent API (DFS)</td><td>Touil</td></tr>
     <tr><td>Version du contrat</td><td>0.1.0 — 17 chemins, 25 opérations</td></tr>
-    <tr><td>Date</td><td>20/11/2026</td></tr>
+    <tr><td>Date</td><td>04/12/2026</td></tr>
     <tr><td>Statut</td><td><span class=status>PROPOSÉ — à valider avec le groupe 1</span></td></tr>
     <tr><td>Sources</td><td><code>docs/openapi-projet-A.yaml</code>, <code>db/projet_a.sql</code>, <code>CHANGELOG.md</code> (H-001 à H-005)</td></tr>
   </table>
@@ -295,11 +295,11 @@ ul { margin: 4pt 0; }
     BPROJ --&gt;|&quot;GET /assignments?status=VALIDATED&quot;| API
 
     subgraph DEV[&quot;Outillage de développement (groupe agentique, hors application)&quot;]
-        AIDER[&quot;Aider (laptop)&quot;]
-        LLM[&quot;LM Studio Qwen 3.5 9B (RTX 3070, Tailscale) ou Kaggle&quot;]
-        AIDER --&gt;|&quot;API compatible OpenAI&quot;| LLM
+        CC[&quot;Claude Code : orchestrateur et sous-agents (poste du développeur)&quot;]
+        LLM[&quot;Modèle Claude (service en ligne)&quot;]
+        CC --&gt;|&quot;HTTPS&quot;| LLM
     end
-    AIDER -.-&gt;|&quot;modifie le code&quot;| API</pre></section>
+    CC -.-&gt;|&quot;modifie le code&quot;| API</pre></section>
 </section>
 
 <section class=chapter>

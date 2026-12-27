@@ -6,15 +6,15 @@ Une entrée par séance de travail. Le journal sert de trace pour le rapport et 
 
 Les décisions importantes vont aussi dans le tableau « Décisions » en bas, avec leur justification.
 
+**La phase 1 (du 2026-11-12 au 2026-12-02)** s'est faite avec un outillage local, arrêté le 2026-12-04. Tout ce qui a été fait, mesuré et appris pendant cette phase est regroupé dans `docs/phase1-bilan.md`, pour le rapport. Les entrées ci-dessous y renvoient.
+
 ---
 
-## 2026-11-12 : mise en place du modèle local et premier benchmark
+## 2026-11-12 : lecture du cadrage et propositions pour le socle commun
 
 - **Qui :** El Mehdi
 - **Durée :** _à compléter_
-- **Outils d'IA :**
-  - Claude Code : analyse du projet, recherches, rédaction de `CHANGELOG.md`, de `docs/openapi-auth.yaml` et du script de benchmark ;
-  - LM Studio avec Qwen3.5-9B : c'est le modèle mesuré.
+- **Outils d'IA :** Claude Code, pour l'analyse du projet, les recherches et la rédaction de `CHANGELOG.md` et de `docs/openapi-auth.yaml`.
 
 ### Ce qui a été fait
 
@@ -22,103 +22,20 @@ Les décisions importantes vont aussi dans le tableau « Décisions » en bas, a
 - Préparation de propositions pour le socle commun, **pas encore envoyées** :
   - `CHANGELOG.md`, avec les propositions H-001 à H-003 ;
   - `docs/openapi-auth.yaml`, avec les 11 routes, vérifiées par un validateur OpenAPI.
-- Installation de LM Studio et téléchargement de Qwen3.5-9B (GGUF Q4_K_M). Le serveur API tourne sur `http://localhost:1234/v1`.
-- Écriture du script `tools/benchmark/bench_llm.py`, avec 3 tâches du projet A et leurs tests cachés.
-- Installation d'**Aider 0.86.2** (agent de code), via `aider-install` dans un environnement isolé avec Python 3.12. Configuration commune dans `tools/aider/` :
-  - le modèle local ;
-  - le raisonnement désactivé ;
-  - **aucun commit et aucune modification du `.gitignore`** ;
-  - aucune commande shell proposée par le modèle ;
-  - les journaux dans `logs/aider/`.
-- Test de connexion réussi : Aider répond via LM Studio, 1 token reçu pour « OK » donc sans réflexion, et git n'a pas été modifié.
-
-### Mesures
-
-| Élément | Valeur |
-| :--- | :--- |
-| Machine | RTX 3070 Laptop (8 Go de VRAM), 16 Go de RAM |
-| Modèle | `qwen/qwen3.5-9b`, GGUF Q4_K_M, contexte de 12 288 tokens |
-| VRAM utilisée | 6,2 Go sur 8 |
-| Vitesse | 17 à 21 tokens/s |
-| Benchmark v1, raisonnement désactivé | **9 réussites sur 9**, 9,5 s par tâche en moyenne |
-| Raisonnement activé (réglage par défaut) | 1 447 tokens de réflexion et 70 s sur une tâche triviale, **sans produire de code** (limite de tokens atteinte) |
-
-Résultats bruts : `tools/benchmark/results/bench_20261112_204004.csv`.
-
-### Problèmes et enseignements
-
-- Qwen3.5 raisonne par défaut. Seul le paramètre `"reasoning_effort": "none"` désactive ce mode via l'API. Les méthodes `/no_think` et `chat_template_kwargs` sont ignorées.
-- Les 3 tâches sont simples, une seule fonction chacune. Le 9 sur 9 prouve que l'installation marche, pas que le modèle est capable de travailler comme un agent.
-
-### Essai 1 : Aider écrit les routes `/academic-years` en autonomie
-
-**Protocole**
-1. Les tests d'acceptation (9 tests) sont écrits **avant** le code, à partir de la spec, dans `backend/tests/test_academic_years.py`. Ils ont été vérifiés avec une implémentation de référence : 9 sur 9.
-2. Aider (Qwen3.5-9B, format « whole », sans raisonnement) reçoit la consigne, voit les tests sans pouvoir les modifier, et les relance automatiquement après chaque modification.
-3. Aucune intervention humaine pendant l'exécution. Journal complet : `logs/aider/essai1_academic_years.log`.
-
-**Mesures**
-
-| Métrique | Valeur |
-| :--- | :--- |
-| Tests au départ | 1 sur 9 (le test du 404 passait par hasard, la route n'existant pas) |
-| **Tests à la fin** | **9 sur 9** (confirmé par une exécution indépendante) |
-| Durée totale | 184 s, démarrage d'Aider et tests compris, dont **27 s de rechargement du modèle** (LM Studio l'avait déchargé pour inactivité) |
-| Appels au modèle (journal LM Studio) | **4** : 2 pour coder (dont 1 inutile, voir plus bas) et **2 résumés de conversation cachés**, identiques entre eux |
-| Tokens (journal LM Studio, la référence) | **~11,7k envoyés, ~2,55k reçus** |
-| Tokens (affichés par Aider) | 6,4k envoyés, 1,75k reçus : **sous-estimés de 45 % et 30 %**, car les résumés ne sont pas comptés |
-| Vitesse de génération | ~21 tokens/s, et ~1 000 tokens/s pour la lecture du prompt |
-| Cycles de correction après échec des tests | 0 : les tests sont passés dès la première modification |
-| Interventions humaines | 0 pendant l'exécution |
-| Lignes modifiées | `backend/main.py` : +50, -1 |
-| Commits faits par l'agent | 0 (protections actives) |
-
-**Relecture du code : ce que les tests n'ont PAS détecté**
-1. **Dates déclarées en `str` au lieu de `date`.** L'agent analyse les dates à la main (`datetime.fromisoformat` et `replace("Z", ...)`) au lieu de laisser Pydantic le faire. Il accepte aussi des dates avec heure, et renvoie un format d'erreur 422 différent du format standard de FastAPI.
-2. **Concurrence.** Il vérifie que le label n'existe pas avec un `SELECT`, puis fait l'`INSERT`. Si deux requêtes arrivent en même temps avec le même label, la seconde provoque une erreur 500 au lieu de 409. Il faudrait intercepter `psycopg.errors.UniqueViolation`.
-3. **Consigne non respectée.** On lui demandait d'utiliser `query()`, mais il a dupliqué le code de connexion pour l'`INSERT`.
-4. **Petits défauts.** Un import placé dans la fonction, un paramètre nommé `id` qui masque une fonction Python, une ligne avec des espaces en trop, et pas de `response_model`, donc pas de schéma de réponse dans la doc OpenAPI.
-
-**Enseignements**
-- Le code « passe les tests » mais contient de la **dette technique**. Les tests seuls ne suffisent pas : il faut un **rôle de relecteur** dans l'orchestrateur, et un linter (ruff) dans la boucle.
-- Il faut compléter les tests d'acceptation : format de date invalide, format d'erreur standard, schéma de réponse.
-- En mode `--yes-always`, Aider ajoute automatiquement les fichiers cités dans le code (ici `docs/infos.md`, mentionné dans un commentaire), ce qui coûte un appel au modèle en plus. Il faut mieux contrôler le contexte.
-- **Coûts cachés.** Aider fait des appels qu'il n'affiche pas : 2 résumés de conversation, dont un en double. Les métriques de tokens doivent donc être prises dans **le journal du serveur LM Studio**
-  (`C:\Users\karka\.lmstudio\apps\bionic\server-logs\`), pas dans l'affichage d'Aider.
-- **Hygiène de mesure.** LM Studio décharge le modèle quand il n'est pas utilisé, et le recharger prend 27 s. Avant chaque mesure, il faut charger le modèle à l'avance ou désactiver le déchargement automatique, sinon les durées ne sont pas comparables.
-- **Vérification :** le journal de LM Studio confirme que toutes les requêtes (benchmark, test, essai) ont été traitées en local par `qwen/qwen3.5-9b`. Aucune clé OpenAI n'existe sur la machine. Le préfixe `openai/` dans la config désigne seulement le format de l'API.
-- **Orientation.** Les détails du contrat (codes 201, 409 et 422, tri par date, format des réponses) ont été choisis par le groupe 4 seul. Ils ne figurent dans aucune spec validée par les 4 groupes. Le code de l'essai 1 sert donc à **mesurer l'agent**, pas à être gardé comme implémentation officielle. Le bon ordre : spec OpenAPI validée, puis tests tirés de la spec, puis l'agent.
+- **Phase 1 :** mise en place de l'outillage local, premier benchmark et premier essai de l'agent de code. Voir `docs/phase1-bilan.md`.
 
 ### Prochaines étapes
 
-- Annuler le code de l'essai 1 avant le vrai développement : `git restore backend/main.py backend/requirements.txt` et supprimer `backend/tests/`. À faire par le groupe, rien n'est commité.
-- Ajouter le rôle de relecteur et ruff, puis refaire l'essai pour comparer.
 - Contacter le groupe 1 et envoyer les propositions pour le socle commun.
-- Benchmark : mesurer le mode raisonnement et tester un 2e modèle (`Qwen2.5-Coder-7B-Instruct`).
 
 ---
 
-## 2026-11-13 : préparation de la démo
+## 2026-11-13 : mesures de la phase 1
 
 - **Qui :** El Mehdi
 - **Durée :** _à compléter_
-- **Outils d'IA :** Claude Code, pour le guide de démo et le fichier de consigne.
-
-### Ce qui a été fait
-
-- La consigne de l'essai 1 est enregistrée dans `tools/aider/prompts/essai1_academic_years.txt`. On peut ainsi relancer l'essai en une commande, avec `--message-file`.
-- Deux exécutions du benchmark, raisonnement désactivé, un essai par tâche : 3 réussites sur 3 à chaque fois.
-
-### Mesures
-
-| Exécution | VRAM utilisée au départ | palindrome | hetd | service_balance |
-| :--- | :--- | :--- | :--- | :--- |
-| 16:08, modèle non chargé | 172 Mo | 27,3 s (6 tokens/s) | 8,3 s | 12,4 s |
-| 16:13, modèle déjà chargé | 6 270 Mo | 5,8 s (14 tokens/s) | 7,9 s | 11,4 s |
-
-Résultats bruts : `tools/benchmark/results/bench_20261113_160858.csv` et `bench_20261113_161336.csv`.
-
-**Enseignement :** le premier appel à froid coûte environ 21 s de plus, le temps de charger le modèle. Ça confirme la règle d'hygiène : charger le modèle avant de mesurer.
+- **Outils d'IA :** Claude Code, pour le guide de démo.
+- **Phase 1 :** deux exécutions du benchmark, à froid et à chaud. Voir `docs/phase1-bilan.md`, section 4.3.
 
 ---
 
@@ -139,12 +56,9 @@ Résultats bruts : `tools/benchmark/results/bench_20261113_160858.csv` et `bench
   - les vues `v_teacher_service` et `v_subject_coverage`.
 - **`docs/openapi-projet-A.yaml`** : le contrat du projet A, avec 17 chemins et 25 opérations.
 - **`tests/projet_a/`** : 60 tests d'acceptation écrits avant le code, communs avec le groupe 1.
-- **`tools/aider/run-aider.ps1`** : il lance Aider sur trois backends et journalise chaque session dans `logs/aider/runs.jsonl`.
-  - `local` : LM Studio sur la RTX 3070, via Tailscale ;
-  - `kaggle` : le secours, avec `tools/kaggle/serve_qwen.ipynb` ;
-  - `groq` : le développement seulement.
 - **`docs/contrat-api-uml.pdf`** : le contrat et 9 diagrammes UML. Il est généré par `docs/build_contrat_pdf.py`, et le prompt utilisé est dans `docs/prompt-contrat-api-uml.md`.
 - **`CHANGELOG.md`** : les propositions H-001 à H-005, toutes au statut PROPOSÉ, et les questions ouvertes à trancher avec le groupe 1.
+- **Phase 1 :** l'outillage commun de l'agent de code et l'accès au modèle pour les membres sans carte graphique. Voir `docs/phase1-bilan.md`, section 2.
 
 ---
 
@@ -154,8 +68,7 @@ Résultats bruts : `tools/benchmark/results/bench_20261113_160858.csv` et `bench
 - **Durée :** _à compléter_
 - **Outils d'IA :** Claude Code, pour :
   - lire la branche `yousra` et les documents de métriques ;
-  - mettre à jour les documents ;
-  - vérifier les réglages d'Aider.
+  - mettre à jour les documents.
 
 ### Ce qui a été fait
 
@@ -165,7 +78,6 @@ Résultats bruts : `tools/benchmark/results/bench_20261113_160858.csv` et `bench
 - **`docs/architecture-agentique.md`, passé en v0.2.** Il reprend :
   - les définitions de la grille : une tâche = une route = un ticket = une PR ;
   - les tests communs ;
-  - les trois backends ;
   - les sources de mesures et les colonnes de `journal/taches.csv` ;
   - la checklist du relecteur, complétée avec les conventions du contrat du projet A.
 - **`docs/openapi-auth.yaml`, passé en v0.2.** Il est aligné sur le résumé H-003 du PDF du contrat :
@@ -176,129 +88,178 @@ Résultats bruts : `tools/benchmark/results/bench_20261113_160858.csv` et `bench
   Contrôle : le YAML se lit, 11 opérations, aucune référence cassée.
 - **`journal/taches.csv` créé**, avec seulement l'en-tête : les colonnes exactes de la grille.
 - **Ménage :** suppression de l'ancien `CHANGELOG.md` local, remplacé par celui de la branche `yousra`. Le dossier `docs/relectures/` sera créé à la première PR.
-
-### Vérification des réglages Aider de la branche `yousra`
-
-**Protocole :** un faux serveur OpenAI local enregistre le corps des requêtes. Aider est lancé une fois avec la config de `yousra`, une fois avec la config v1 (`tools/aider/model.settings.yml`). Le vrai modèle n'est jamais appelé.
-
-| Point vérifié | Config `yousra` | Config v1 |
-| :--- | :--- | :--- |
-| `reasoning_effort: none` envoyé au serveur | **Non** : litellm le supprime sans prévenir | Oui, placé dans `extra_body` |
-| `.gitignore` modifié par Aider avec `--yes-always` | **Oui** : il ajoute `.aider*` | Non, grâce à `gitignore: false` |
-
-**Conséquences :**
-- Avec la config `yousra`, Qwen raisonne à chaque run. Le benchmark du 2026-11-12 a montré qu'il épuise alors ses tokens sans écrire de code.
-- Le motif `.aider*` ignorerait aussi `tools/aider/.aider.conf.yml` et `.aider.model.settings.yml`.
-- Chaque run compterait un fichier modifié hors périmètre.
-
-**Correction :** deux lignes, détaillées dans `docs/architecture-agentique.md`, section 6. Elle a été appliquée après la fusion (voir l'entrée suivante).
-
-**Non vérifié :** le comportement de Groq et d'Ollama (Kaggle) avec ce paramètre. À contrôler au premier run, en regardant les tokens de raisonnement.
+- **Phase 1 :** vérification des réglages de l'agent de code. Voir `docs/phase1-bilan.md`, section 4.5.
 
 ### Points relevés pour le groupe
 
 - **Le `CHANGELOG.md` local bloquait l'intégration.** C'était la version du 12/11, non suivie par git. Git refuse d'intégrer une branche qui ajoute un fichier déjà présent sans être suivi (testé). Il a été supprimé le 2026-12-02.
-- **L'outillage Aider existe en double.**
-  - En local, la version v1 : `tools/aider/aider.conf.yml`, `model.settings.yml`, `model.metadata.json`.
-  - Sur `yousra` : `.aider.conf.yml`, `.aider.model.settings.yml`, `run-aider.ps1`.
-  - Il faut garder la version de `yousra`, une fois corrigée. `model.metadata.json` (contexte de 12 288 tokens) peut y être repris.
-- **Le code de l'essai 1 est toujours là** : `backend/main.py`, `backend/requirements.txt` et `backend/tests/`. Il faut l'annuler avant le premier ticket.
 - **L'authentification du socle est un prérequis.** Tous les tests du projet A commencent par `POST /auth/login`. Il faut décider qui l'implémente.
 - **Il manque la table `refresh_tokens`**, nécessaire au refresh révocable de H-003.
 - **Les tests de `tests/projet_a/` se lancent depuis le poste**, pas dans le conteneur. Il faut pytest, httpx et psycopg sur chaque poste, et leur installation demande l'accord du groupe.
 
 ### Prochaines étapes
 
-- ~~Intégrer la branche `yousra` par une PR, puis corriger les deux réglages Aider.~~ Fait : voir l'entrée suivante.
+- ~~Intégrer la branche `yousra` par une PR.~~ Fait : voir l'entrée suivante.
 - Faire valider H-001 à H-005 : le groupe 1 pour le projet A, les 4 groupes pour le socle.
 - Décider qui implémente l'authentification.
 - Écrire `journal/stats.py` et brancher la CI (GitHub Actions).
 
 ---
 
-## 2026-12-02 (suite) : fusion de la PR #1 et correction de la config Aider
+## 2026-12-02 (suite) : fusion de la PR #1
 
-- **Qui :** Yousra pour la fusion. _À compléter_ pour la récupération et l'adaptation.
+- **Qui :** Yousra pour la fusion. _À compléter_ pour la récupération.
 - **Durée :** _à compléter_
-- **Outils d'IA :** Claude Code, pour contrôler la fusion, corriger la config et la revérifier.
+- **Outils d'IA :** Claude Code, pour contrôler la fusion.
 
 ### Ce qui a été fait
 
 - **Contrôle de la fusion.** `git diff 925c2f3 2c0a709` est vide : ce qui a été fusionné est exactement ce qui avait été relu le matin. Les constats de l'entrée précédente restent valables.
 - **La branche distante `ysh_dev`** pointe sur l'ancien `main` (`1d9de9b`). Il n'y a rien à y intégrer.
-- **Correction appliquée** dans les fichiers suivis par git :
-  - `tools/aider/.aider.model.settings.yml` : `reasoning_effort: none` sous `extra_body`, pour les deux modèles ;
-  - `tools/aider/.aider.conf.yml` : `gitignore: false`.
-  
-  Les fins de ligne CRLF des fichiers sont conservées. **Rien n'est commité.**
-- **Revérification**, avec le même protocole : faux serveur OpenAI, dépôt jetable avec le `.gitignore` de `main`, Aider lancé avec `--yes-always`.
-
-| Point vérifié | Avant (config fusionnée) | Après correction |
-| :--- | :--- | :--- |
-| `reasoning_effort` envoyé au serveur | Absent | `none`. Aider affiche « reasoning none » au démarrage |
-| `max_tokens` envoyé | 4096 | 4096 |
-| `.gitignore` modifié par Aider | Oui (`.aider*` ajouté) | Non : empreinte SHA-1 identique avant et après |
-
-- **Docs mises à jour :** `docs/architecture-agentique.md`, sections 6, 7 et 10.
 
 ### Reste à faire
 
-- **Committer les deux fichiers corrigés.** C'est à un membre du groupe de le faire, après accord.
-- ~~Supprimer les doublons locaux de la config v1~~ : `tools/aider/aider.conf.yml` et `model.settings.yml`, qui n'étaient pas suivis par git, ont été supprimés le 2026-12-02.
-  - `model.metadata.json` est gardé.
-  - La config commune ne déclare pas de `model-metadata-file`. Aider ne connaît donc ni le contexte de 12 288 tokens ni le coût nul. Ça n'empêche pas de travailler, mais Aider ne prévient pas quand le contexte déborde.
-- ~~Annuler le code de l'essai 1~~ : fait, voir l'entrée suivante.
-- Les autres points de l'entrée précédente restent ouverts : l'authentification, `refresh_tokens`, les dépendances de test et `stats.py`.
+- Les points de l'entrée précédente restent ouverts : l'authentification, `refresh_tokens`, les dépendances de test et `stats.py`.
 
 ---
 
-## 2026-12-02 (suite) : préparation d'une démo, et état de départ des tests
+## 2026-12-02 (suite) : état de départ des tests
 
 - **Qui :** _à compléter_. **Outils d'IA :** Claude Code.
-- **Essai 1 annulé.** `backend/main.py` et `backend/requirements.txt` sont revenus à la version de `main`, et `backend/tests/` est supprimé. Le code généré est gardé dans `logs/aider/essai1_code.patch`, pour la critique du code produit par l'IA.
 - **La base a été recréée** avec `docker compose down -v` puis `up`. Les tables du projet A (`departments`, `teacher_profiles`, `teacher_wishes`, `assignment_runs`, `service_assignments`) et les deux vues sont présentes.
 - **Les tests du projet A ont été lancés dans un conteneur jetable.** pytest et httpx y sont installés, rien n'est installé sur le poste :
   ```
   docker compose run --rm --no-deps -v "${PWD}/tests:/tests" -e API_URL=http://backend:8000 -e DATABASE_URL=postgresql://sae:sae@db:5432/sae backend sh -c "pip install -q pytest httpx; python -m pytest /tests/projet_a -q -p no:cacheprovider"
   ```
   **Résultat : 60 échecs sur 60, en 20,8 s**, tous pour la même cause : `POST /auth/login` renvoie 404. C'est l'état de départ attendu, avec les tests écrits avant le code. Ça confirme que le login est le prérequis de toutes les routes du projet A.
-- **Le modèle a été préchargé** (`lms load qwen/qwen3.5-9b --context-length 12288`, en 20,4 s), puis un appel de chauffe a répondu en 0,8 s.
-- **`tools/aider/.env` a été créé**, ignoré par git, avec `LOCAL_API_BASE=http://localhost:1234/v1`, car le modèle tourne sur ce poste.
-- **La consigne de démo est dans `tools/aider/prompts/demo_departments.txt`.** Elle demande `GET /departments` et `GET /departments/{id}`, sans authentification, et elle est **hors protocole**.
-  - Comme `run-aider.ps1` écrit `measured: true` pour le backend `local`, la consigne commence par « DÉMO hors protocole ». Ce marqueur, repris dans `runs.jsonl`, permet à `stats.py` d'écarter ce run.
-  - Il ne faut pas mettre de guillemets doubles dans une consigne passée par `-Message` : PowerShell 5.1 les abîme en les transmettant à Aider.
+- **Phase 1 :** une démo de l'agent de code, avec deux runs de la même consigne. Voir `docs/phase1-bilan.md`, section 4.6.
 
-### Premier run de démo (14 h 16) : du code correct, mais perdu
+---
 
-Session `logs/aider/20261202-141651-local` : 72,8 s, code de sortie 0, et **aucune modification** de `backend/main.py`.
+## 2026-12-04 : changement d'outillage, Claude Code orchestre des sous-agents
 
-- **Appel 1** (2,4k tokens envoyés, 520 reçus) : le modèle renvoie un `main.py` complet et correct, avec les deux routes et le 404 au format `{code, message, details}`.
-- **Pourquoi c'est perdu.** En format `whole`, le modèle recopie tout le fichier, y compris la docstring de `main.py` qui cite `docs/infos.md`.
-  - Aider détecte cette mention et demande « Add file to the chat? ». La réponse a été oui, le choix par défaut.
-  - Dans `base_coder.py` (lignes 1561 à 1585), dans ce cas Aider renvoie le modèle au travail **avant** d'enregistrer les modifications.
-- **Appel 2** (4,1k envoyés, 177 reçus) : le modèle répond qu'il n'y a rien à changer dans `infos.md`, et ne renvoie pas `main.py`. La modification est perdue.
-- **Enseignements :**
-  - Il faut répondre **N** (ou **D**, « ne plus demander ») à cette question, ou retirer la mention de la docstring. C'est le même mécanisme que l'appel inutile de l'essai 1.
-  - **Un code de sortie 0 ne veut pas dire que la tâche a réussi.** Le succès doit se mesurer avec les tests et le diff, jamais avec le code de sortie.
-  - Le run reste dans `runs.jsonl`, sans retouche, comme une trace honnête.
+- **Qui :** El Mehdi, puis Yousra (sur le poste d'El Mehdi). La décision est à valider avec le reste du groupe.
+- **Durée :** _à compléter_
+- **Outils d'IA :** Claude Code, pour mettre à jour les documents et faire le ménage dans le dépôt.
 
-### Deuxième run de démo (14 h 21) : appliqué, mais la consigne n'est pas respectée
+### La décision
 
-Session `logs/aider/20261202-142138-local` : 46,2 s. La réponse à « Add file to the chat? » a été **N**, et la modification a été appliquée. Les deux routes répondent.
+- **L'orchestrateur est Claude Code**, avec l'abonnement Claude Pro. Il pilote des **sous-agents**, un par rôle : planificateur, testeur, codeur, relecteur.
+- **Le modèle prévu est Opus 5.5.** Provisoirement, tant que le groupe y a accès, c'est **Fable 5.2** qui est utilisé. Le modèle exact est noté à chaque run.
+- **L'outillage local de la phase 1 n'est plus utilisé.**
+- **Justification :** _à compléter par le groupe._ Les faits constatés sont dans `docs/phase1-bilan.md`, section 7 : le serveur local ne démarre plus sur le poste de référence, et le modèle local a montré ses limites.
 
-**Relecture du diff :**
-- **La consigne n'est pas respectée.** Le 404 utilise `HTTPException(detail={...})`, qui produit `{"detail": {"code": ..., ...}}`. Le contrat attend `{code, message, details}` à la racine du corps, et la consigne demandait explicitement `JSONResponse`.
-- **Un import mort :** `JSONResponse` est importé mais pas utilisé, ce que ruff (F401) aurait signalé. `HTTPException` et `status` ont été ajoutés en plus.
-- **Les imports ont été réordonnés sans raison** (`psycopg` est passé après `fastapi`) : ça fait du bruit dans le diff.
+### Ce que ça change
 
-**Variabilité :** le premier run, avec la même consigne, avait produit un 404 conforme avec `JSONResponse`. Avec un modèle de 9B, un seul run ne suffit pas pour juger : il faut plusieurs runs par tâche, et des tests qui vérifient le format d'erreur (c'est le cas de `tests/projet_a`).
+- **Le coût n'est plus de 0 €.** Il y a un abonnement, dont le montant est à noter. On continue de mesurer les tokens et le temps.
+- **Le code du projet est envoyé à un service en ligne.** En phase 1, tout restait sur le poste.
+- **La source des mesures change.** Vérifié le 2026-12-04 : le transcript de chaque session Claude Code (`~/.claude/projects/<projet>/<session>.jsonl`) enregistre chaque réponse avec l'heure, le modèle et les tokens (entrée, sortie, cache).
+- **Les mesures de la phase 1 restent un point de comparaison.** Elles ne sont pas comparables avec les suivantes : ce n'est ni le même modèle ni le même outil.
+- **La règle « seul un humain commite » ne change pas.**
+- **`docs/architecture-agentique.md` passe en v0.3.** Les rôles, les garde-fous et les mesures sont gardés, et l'outillage est remplacé.
 
-**Remise à zéro après la démo :**
-- `git restore backend/main.py` ;
-- suppression des deux départements de démo ;
-- séquence `departments_id_seq` remise à 1.
+### Ménage dans le dépôt
 
-Les sessions de démo restent dans `logs/aider/`.
+- **Tout l'outillage de la phase 1 est retiré :** l'agent de code et ses traces, le notebook de secours, le benchmark et ses résultats. La liste et la façon de les retrouver dans l'historique git sont dans `docs/phase1-bilan.md`, section 8.
+- **Ce qui a été fait en phase 1 est gardé dans un seul fichier**, `docs/phase1-bilan.md`, pour le rapport. Le journal et l'architecture n'en gardent que des renvois.
+- **La consigne de test est gardée** dans `tools/prompts/demo_departments.txt`, pour la relancer avec le nouvel outil.
+- **Le schéma de déploiement du contrat est mis à jour.** Dans `docs/build_contrat_pdf.py`, l'outillage de développement est maintenant Claude Code. `docs/contrat-api-uml.html` et `docs/contrat-api-uml.pdf` ont été régénérés avec ce script.
+
+### À confirmer avant de mesurer
+
+- **Avec le prof.** Le cadrage prévoyait un modèle local, sans abonnement payant. Il faut son accord pour ce changement.
+- **Avec le reste du groupe 4.** Cette décision remplace des accords pris ensemble pendant la phase 1, et elle retire du dépôt l'outillage correspondant.
+- **Avec le groupe 1.** Le PDF du contrat est partagé avec lui : son schéma de déploiement montre maintenant Claude Code, alors que l'accord du prof n'est pas encore donné.
+- **Avec les autres groupes.** La grille commune définit un run mesuré comme une session sur le modèle local de référence. La définition est à revoir.
+
+### Prochaines étapes
+
+- Obtenir l'accord du prof et du groupe.
+- Créer les sous-agents dans `.claude/agents/`, en commençant par le codeur.
+- Écrire le script qui extrait les tokens et les durées des transcripts.
+- Relancer la consigne `tools/prompts/demo_departments.txt` avec Claude Code, pour comparer avec la phase 1 (`docs/phase1-bilan.md`, section 4.6).
+
+## 2026-12-04 (suite) : le fork rattrape le dépôt commun, le login existe
+
+- **Qui :** Yousra (sur le poste d'El Mehdi), _à confirmer_.
+- **Durée :** _à compléter_
+- **Outils d'IA :** Claude Code (Fable 5.2), pour comparer notre dépôt au dépôt commun, faire la fusion et lancer les tests.
+
+### Le constat
+
+- **Le dépôt commun contient déjà l'API du socle.** Elle est dans `ThomasSanna/M2-Academic-Core-SAE` depuis le 2026-11-13 (commit `d0035d1`, Clément Lorieau) : authentification JWT, utilisateurs et rôles, structure pédagogique, groupes.
+- **Notre fork ne l'avait jamais récupérée.** Il n'avait que le commit de départ du dépôt commun. C'est pour ça que `POST /auth/login` renvoyait 404 et que les 60 tests échouaient.
+- **Deux points ouverts du 2026-12-02 n'avaient donc pas lieu d'être :**
+  - « Décider qui implémente l'authentification » : elle est déjà codée dans le dépôt commun.
+  - « Il manque la table `refresh_tokens` » : l'API commune n'utilise pas de table. Elle garde les jetons révoqués en mémoire (`backend/security.py`).
+- **Leçon pour le groupe :** vérifier le dépôt commun avant d'ouvrir un point bloquant. Ce contrôle n'avait pas été fait depuis la création du fork.
+
+### Ce qui a été fait
+
+- **Fusion du dépôt commun dans la branche `mehdi_dev`.** C'est le commit `ba93ac7`.
+- **Un seul conflit, dans `docker-compose.yml`.** On garde nos deux scripts de base (`01_init.sql` puis `02_projet_a.sql`) et le service `frontend`. On ajoute la variable `JWT_SECRET` du dépôt commun.
+- **Le dossier `backend/` est maintenant identique à celui du dépôt commun.**
+
+### Mesures après la fusion
+
+- **L'API expose 23 chemins et 41 opérations.** Avant, il n'y avait que `/health` et `/roles`.
+- **Le login fonctionne.** `POST /auth/login` avec le compte de démonstration renvoie 200. `GET /users/me` renvoie 401 sans jeton et 200 avec.
+- **`tests/projet_a` : 4 réussis, 56 en échec, en 22,6 s.** Avant : 60 échecs en 20,8 s. Les échecs viennent maintenant des routes du projet A, qui renvoient 404 parce qu'elles ne sont pas encore codées.
+- **Les 4 tests réussis sont des faux positifs.** Ce sont les 4 tests « ressource inconnue, donc 404 » : `test_volume_inconnu_404`, `test_ue_inconnue_404`, `test_inconnu_404` et `test_run_inconnu_404`. Ils passent parce que la route n'existe pas, pas parce qu'elle est correcte. Le vrai point de départ reste donc 0 route du projet A.
+
+### Écarts relevés, à régler avec les autres groupes
+
+- **Notre proposition de contrat d'authentification ne décrit pas l'API commune telle qu'elle est codée.** `docs/openapi-auth.yaml` (H-003) et le code diffèrent sur plusieurs points. Exemples :
+  - durée du jeton d'accès : 15 min dans notre contrat, 30 min dans le code ;
+  - format des erreurs : `{code, message, details}` dans notre contrat, `{"detail": ...}` dans le code ;
+  - `DELETE /users/{user_id}` : désactive le compte dans notre contrat, le supprime dans le code ;
+  - `GET /users/{user_id}` : dans notre contrat, absente du code ;
+  - `GET /users` : liste paginée dans notre contrat, liste simple dans le code ;
+  - compte désactivé au login : 401 dans notre contrat, 403 dans le code.
+- **Avec le groupe 1, sur le projet A.** Le document commun dit `POST /services/generate`, avec des noms d'algorithmes en minuscules. Notre contrat et les tests disent `POST /assignments/generate`, avec des majuscules. Six routes de notre contrat ne sont pas dans le document commun.
+- **`db/projet_a.sql` modifie deux tables du socle** (`programs.department_id` et `session_types.hetd_coefficient`). Les propositions H-001 à H-005 du `CHANGELOG.md` sont toujours au statut « PROPOSÉ ».
+
+### Prochaines étapes
+
+- Décider avec les 4 groupes ce qui fait foi pour l'authentification : le code commun, ou notre proposition de contrat.
+- Régler avec le groupe 1 le nom de la route de génération et les six routes en plus.
+- Le premier ticket mesuré (`/departments`) n'est plus bloqué par le login.
+
+## 2026-12-27 : la grille de métriques passe à Claude Code
+
+- **Qui :** El Mehdi, _à confirmer_.
+- **Durée :** _à compléter_
+- **Outils d'IA :** Claude Code (Opus 5.6, puis Opus 5.5), pour relire les grilles des groupes 1, 3 et 4, adapter la nôtre et vérifier les transcripts. Ce travail sur les documents n'est pas un run mesuré.
+
+### Ce qui a été fait
+
+- **Nouvelle grille du groupe 4 dans le dépôt :** `docs/metriques-groupe4.md`, version 2. La première décrivait encore l'outillage de la phase 1. Sur ses 7 lignes marquées « en place », 5 n'étaient plus vraies.
+- **Colonnes de `journal/taches.csv` adaptées**, avant la première ligne. `backend` est retirée. `session`, `tokens_cache`, `cout_equiv_usd`, `sous_agents` et `modele_sous_agents` sont ajoutées.
+- **Règle des trailers précisée :** `IA:` est obligatoire sur les commits de code du projet A, pas sur les documents ni sur les fusions.
+
+### Ce qu'on a appris sur la mesure
+
+- **Additionner les tokens ligne par ligne donne un résultat faux.** Dans un transcript de Claude Code, une même réponse est écrite sur plusieurs lignes, qui répètent ses tokens. Sur une vraie session, la somme naïve donne 1 798 658 tokens de sortie, au lieu de 603 936 : trois fois trop.
+- **Le raccourci `opus` a changé de modèle.** Il donne maintenant Opus 5.6, alors que la décision du 2026-12-04 disait Opus 5.5. Pour des mesures comparables, il faut fixer le modèle par son identifiant exact.
+
+### Où en est le groupe sur GitHub
+
+- **La PR #2 est fusionnée dans `main`** depuis le 2026-12-04. Elle contient la première version de `mehdi_dev`, sans le login ni le passage à Claude Code.
+- **M'hand a fait la même fusion du dépôt commun** le 2026-12-26, sur `mhand_dev`. Le contenu est identique à celui de notre commit `ba93ac7`. Ce n'était pas une faute de sa part : notre fusion n'est arrivée sur GitHub que le 2026-12-27.
+- **C'est sa PR #3 qui apporte le login dans `main`.** Elle a été approuvée par El Mehdi puis fusionnée le 2026-12-27. La branche `mehdi_dev` a ensuite récupéré `main`, pour que sa PR ne montre que les documents et le ménage.
+- **À retenir :** le même travail a été fait deux fois. Il faut annoncer qui prend quoi avant de commencer.
+
+### Réglé le même jour
+
+- **Le prof a accepté Claude Code** à la place du modèle local. _Date et forme de l'accord à compléter (oral, mail…)._
+- **Le modèle de référence est Opus 5.5**, fixé par son identifiant exact avec `/model claude-opus-5-5`. Aucun ticket n'avait encore été mesuré, donc aucune mesure n'est à refaire.
+- `docs/architecture-agentique.md` et `docs/metriques-groupe4.md` sont mis à jour.
+
+### Prochaines étapes
+
+- Valider la grille dans le groupe, puis la recopier dans le document commun.
+- Demander au groupe 3 son script `tokens.py`, pour compter de la même façon.
+- Décider qui code `/departments`, et créer le sous-agent codeur.
 
 ---
 
@@ -306,19 +267,8 @@ Les sessions de démo restent dans `logs/aider/`.
 
 | Date | Décision | Justification | Alternatives écartées ou à étudier |
 | :--- | :--- | :--- | :--- |
-| 2026-11-12 | Ne pas utiliser Ruflo | Il est pensé pour Claude Code, qui demande un abonnement payant. Le cadrage demande de *concevoir* notre propre architecture. Ce serait difficile à défendre à l'oral | n/a |
-| 2026-11-12 | Un orchestrateur conçu par le groupe et écrit par les agents | Le cadrage exige de « concevoir, utiliser et superviser ». On garde le contrôle total sur ce qu'on mesure | Ruflo, CrewAI, LangGraph : à comparer dans l'état de l'art |
-| 2026-11-12 | Modèle local sur la RTX 3070 (LM Studio + Qwen3.5-9B) | Gratuit, disponible tout de suite, outil conseillé par le prof, et meilleure machine du groupe | Le 27B du prof ne tient pas dans 8 Go. Le MoE de 30B ne marche pas avec 16 Go de RAM |
-| 2026-11-12 | Pas d'Oracle VPS gratuit pour faire tourner le modèle | 2 cœurs ARM et 12 Go de RAM, sans GPU | Possible plus tard pour héberger l'application déployée |
-| 2026-11-12 | Options cloud gardées en réserve, pour une cascade de modèles (FrugalGPT) | Modal (30 $ par mois, les meilleures performances), Kaggle (~30 h par semaine), API gratuites (Groq, Gemini). À valider avec le prof | Location de GPU chez RunPod (payante) |
-| 2026-11-12 | Aider comme agent de code, piloté par notre orchestrateur | Fonctionne avec les petits modèles locaux, se pilote en ligne de commande, journalise tout, open source | Bionic (interface graphique, fermé), OpenHands (lourd), Cline (gros prompts) |
-| 2026-11-12 | Format d'édition « whole » pour le modèle de 9B | Le plus fiable pour un petit modèle | « diff » : à comparer en mesurant le taux d'erreurs |
-| 2026-11-12 | Raisonnement désactivé par défaut pour les agents | Mesuré : sur une tâche simple, le raisonnement épuise les tokens sans produire de code | À mesurer aussi sur des tâches difficiles avant de trancher |
-| 2026-11-20 | Le modèle de référence est servi par la RTX 3070 et joint via Tailscale (backend `local`) | Une seule machine du groupe a un GPU NVIDIA. Aider tourne sur n'importe quel laptop | VPS Oracle (pas de GPU) |
-| 2026-11-20 | Kaggle en secours, avec le même GGUF et le même contexte | Les mesures restent comparables si la RTX 3070 est indisponible | Modal (payant au-delà du crédit) |
-| 2026-11-20 | Groq (Qwen3 32B) seulement pour développer l'orchestrateur, exclu des mesures (`measured: false`) | C'est un autre modèle : ses mesures ne seraient pas comparables | Mesurer aussi sur Groq |
 | 2026-11-20 | 60 tests d'acceptation communs avec le groupe 1, écrits avant le code | Les mêmes tests pour le groupe classique et le groupe agentique rendent les métriques comparables | Des tests écrits par notre agent testeur |
 | _à dater_ (grille de métriques) | Une tâche = une route du contrat = un ticket = une PR. Un sprint = les dates du tableau GitHub Projects | Une unité de mesure commune avec les autres groupes | n/a |
-| _à dater_ (grille de métriques) | Coût de 0 € : on mesure les tokens, le temps de génération et le débit, avec un coût en équivalent API à titre indicatif | Le modèle est local et gratuit | n/a |
-| 2026-12-02 (découle de la grille) | L'essai 1 reste hors protocole : pas de ligne dans `journal/taches.csv` | Sa route n'est pas dans le contrat, et il n'y a pas eu de PR | Le compter comme première tâche |
-| 2026-12-02 (appliqué en local, **à valider** au commit) | Dans la config Aider commune : `reasoning_effort` dans `extra_body`, et `gitignore: false` | Vérifié avant et après correction : sinon, le raisonnement reste actif et Aider modifie le `.gitignore` | n/a |
+| 2026-12-04 (accepté par le prof, signalé le 2026-12-27 ; **à valider** en groupe) | Claude Code, avec l'abonnement Claude Pro, orchestre des sous-agents. Modèle de référence : Opus 5.5 (`claude-opus-5-5`), fixé le 2026-12-27 | _À compléter par le groupe._ Faits constatés : le serveur local ne démarre plus sur le poste de référence, et le modèle local a montré ses limites en phase 1 | L'outillage local de la phase 1, arrêté |
+
+**Note :** les décisions de la phase 1 et leurs alternatives écartées sont dans `docs/phase1-bilan.md`, section 6. La décision du 2026-12-04 les remplace.

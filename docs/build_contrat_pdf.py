@@ -306,11 +306,11 @@ flowchart LR
     BPROJ -->|"GET /assignments?status=VALIDATED"| API
 
     subgraph DEV["Outillage de développement (groupe agentique, hors application)"]
-        AIDER["Aider (laptop)"]
-        LLM["LM Studio Qwen 3.5 9B (RTX 3070, Tailscale) ou Kaggle"]
-        AIDER -->|"API compatible OpenAI"| LLM
+        CC["Claude Code : orchestrateur et sous-agents (poste du développeur)"]
+        LLM["Modèle Claude (service en ligne)"]
+        CC -->|"HTTPS"| LLM
     end
-    AIDER -.->|"modifie le code"| API
+    CC -.->|"modifie le code"| API
 """),
 ]
 

@@ -39,7 +39,7 @@ Contenu du PDF, dans cet ordre :
    g. séquence génération automatique (dry_run, assignment_runs, MANUAL conservées) ;
    h. séquence validation (409 UNCOVERED_HOURS) puis lecture par le projet B ;
    i. déploiement : Docker Compose (front, API, base), projet B, et à part l'outillage
-      de développement (Aider -> LM Studio via Tailscale ou Kaggle), hors application.
+      de développement (Claude Code et ses sous-agents -> modèle Claude en ligne), hors application.
 4. Contrat d'authentification du socle (H-003) : 11 routes, rôles, réponses.
 5. Contrat du projet A : un tableau par tag (méthode colorée, route, résumé, description,
    rôles x-required-roles, paramètres avec * si obligatoire, corps, codes de réponse).

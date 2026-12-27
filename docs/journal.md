@@ -245,7 +245,8 @@ Les décisions importantes vont aussi dans le tableau « Décisions » en bas, a
 ### Où en est le groupe sur GitHub
 
 - **La PR #2 est fusionnée dans `main`** depuis le 2026-12-04. Elle contient la première version de `mehdi_dev`, sans le login ni le passage à Claude Code.
-- **M'hand a fait la même fusion du dépôt commun** le 2026-12-26, sur `mhand_dev`. Le contenu est identique à celui de notre commit `ba93ac7`. Une seule des deux branches doit apporter le login dans `main`.
+- **M'hand a fait la même fusion du dépôt commun** le 2026-12-26, sur `mhand_dev`. Le contenu est identique à celui de notre commit `ba93ac7`. Ce n'était pas une faute de sa part : notre fusion n'est arrivée sur GitHub que le 2026-12-27.
+- **C'est sa PR #3 qui apporte le login dans `main`.** Elle a été approuvée par El Mehdi puis fusionnée le 2026-12-27. La branche `mehdi_dev` a ensuite récupéré `main`, pour que sa PR ne montre que les documents et le ménage.
 - **À retenir :** le même travail a été fait deux fois. Il faut annoncer qui prend quoi avant de commencer.
 
 ### Réglé le même jour

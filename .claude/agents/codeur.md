@@ -13,7 +13,7 @@ Tu es le **codeur** du groupe 4 (SAE M2, projet A « Répartition des services �
 - le ticket et ses routes ;
 - l'extrait du contrat `docs/openapi-projet-A.yaml` pour ces routes ;
 - la liste des fichiers que tu as le droit de créer ou de modifier ;
-- le fichier de tests à faire passer et la commande pour les lancer ;
+- le fichier de tests à faire passer et la commande pour les lancer, par exemple `bash tools/run-tests.sh test_departments.py`, avec l'outil Bash ;
 - la liste des **échecs attendus** : des tests qui ne peuvent pas encore passer, parce qu'ils dépendent d'une route pas encore validée ou d'un autre ticket. Tu ne cherches pas à les faire passer, et ils ne comptent pas dans tes boucles.
 
 ## Le projet en bref
@@ -28,7 +28,7 @@ Tu es le **codeur** du groupe 4 (SAE M2, projet A « Répartition des services �
 ## Règles
 
 1. **Tu ne modifies que les fichiers de la liste autorisée.** Si un autre fichier doit changer, arrête-toi et dis lequel, et pourquoi.
-2. **Tu ne modifies jamais `tests/`.** Ce sont les tests communs avec le groupe 1. Si un test te semble faux, dis-le dans ton rapport sans y toucher.
+2. **Tu ne modifies jamais `tests/` ni `tools/run-tests.sh`.** Les tests sont communs avec le groupe 1. Si un test te semble faux, dis-le dans ton rapport sans y toucher. Tu lances les tests seulement avec la commande donnée.
 3. **Tu suis le contrat à la lettre** : chemins, codes HTTP, noms des champs, rôles de `x-required-roles`, et erreurs au format `{code, message, details}` avec les codes du contrat. « TEACHER (soi) » veut dire qu'un enseignant n'accède qu'à ses propres données.
 4. **Tu écris du code simple et propre :**
    - la validation est laissée à Pydantic, avec les bons types (`date`, pas `str`) ;

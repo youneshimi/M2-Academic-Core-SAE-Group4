@@ -1,0 +1,3 @@
+# Les scripts shell gardent des fins de ligne Unix (LF), même sous Windows :
+# avec des fins de ligne Windows (CRLF), bash refuse de les lancer.
+*.sh text eol=lf

@@ -293,6 +293,31 @@ Les décisions importantes vont aussi dans le tableau « Décisions » en bas, a
 - Répartir les tickets et les tâches sans code (colonne « Qui »).
 - Écrire le script de mesure des tokens.
 
+## 2026-12-28 : relecture de la PR #5 par Yousra
+
+- **Qui :** Yousra (relecture), El Mehdi (corrections).
+- **Durée :** _à compléter_
+- **Outils d'IA :** Claude Code (Opus 5.5), pour vérifier les remarques et corriger les fichiers, et un appel court au sous-agent codeur pour tester sa configuration. Ce n'est pas un run mesuré. **Aucun code du projet A n'a été écrit.**
+
+### Ce que la relecture a trouvé
+
+- **L'autorisation de la commande de test était trop large.** Elle finissait par un `*` placé dans les guillemets de `sh -c "..."` : on pouvait y glisser n'importe quelle commande, lancée sans demande de permission, dans un conteneur qui peut écrire dans `backend/` et joindre la base. Corrigé : un script `tools/run-tests.sh`, qui n'accepte qu'un nom de fichier `test_*.py`. C'est la seule commande autorisée, et les agents n'ont pas le droit de le modifier. Essayé avec 5 entrées piégées : toutes refusées.
+- **Deux garde-fous étaient présentés comme acquis sans avoir été testés.** Testés le jour même :
+  - la règle qui protège `tests/projet_a/` marche, à condition d'ouvrir Claude Code à la racine du dépôt (le `/` de la règle part de ce dossier). L'orchestrateur le vérifie maintenant ;
+  - `omitClaudeMd` existe et marche : le codeur ne voit pas `CLAUDE.md`. Le même essai confirme que l'identifiant `claude-sonnet-5-5` fonctionne.
+- **Un piège dans T-00.** Le dépôt commun renvoie ses erreurs au format `{"detail"}`, et FastAPI ne permet pas un traitement d'erreurs propre à un routeur. La solution, une classe de route à nous, est maintenant écrite dans le ticket.
+
+### Ce qu'on a appris
+
+- **Claude Code recopie aux sous-agents les derniers messages de l'humain à l'orchestrateur**, marqués « pour contexte seulement ». Constaté dans l'historique du sous-agent ; la doc officielle ne le dit pas. Conséquence : dans une session de ticket, on n'envoie à l'orchestrateur que la demande et ses réponses.
+- **Une relecture humaine trouve ce que l'IA a laissé passer.** L'IA avait proposé l'autorisation trop large, en jugeant le risque limité à un conteneur jetable. En fait, ce conteneur peut écrire dans `backend/`.
+- **Un garde-fou ne compte que s'il a été testé.** Un test sans risque : demander une modification avec un texte qui n'existe pas dans le fichier. Si la règle ne bloquait pas, rien ne serait changé.
+
+### Prochaines étapes
+
+- Pousser ces corrections sur la branche `mehdi_agents` : la PR #5 se met à jour toute seule. Yousra relit, puis on fusionne.
+- Ensuite, l'essai pilote T-00.
+
 ---
 
 ## Décisions

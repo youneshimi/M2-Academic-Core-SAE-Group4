@@ -1,6 +1,6 @@
 # Tâches du projet A : qui fait quoi
 
-> Écrit le 2026-12-27. **À compléter par le groupe : la colonne « Qui ».**
+> Écrit le 2026-12-27, revu le 2026-12-28 après la relecture de Yousra. **À compléter par le groupe : la colonne « Qui ».**
 >
 > Chaque membre travaille sur sa partie avec sa propre session Claude Code, qui sert d'orchestrateur. Les règles de l'orchestrateur sont dans `CLAUDE.md`, les sous-agents dans `.claude/agents/`.
 
@@ -26,10 +26,14 @@
  Humain : relit, commite (trailers IA: et Run:), ouvre la PR
 ```
 
-**Les garde-fous :**
-- Une règle de `.claude/settings.json` empêche les outils d'édition de toucher `tests/projet_a/`. Elle ne couvre pas les commandes shell : l'orchestrateur vérifie donc aussi que `git status tests/` est vide.
-- Le conteneur qui lance les tests monte `tests/` en lecture seule. La commande de test est autorisée sans demande de permission, mais seulement sous sa forme exacte (`.claude/settings.json`).
-- Les sous-agents ne reçoivent que leur entrée (`omitClaudeMd: true`) : le ticket, l'extrait du contrat, les fichiers autorisés. C'est le « contexte contrôlé » de l'architecture.
+**Les garde-fous** (revus le 2026-12-28, après la relecture de Yousra) :
+- Une règle de `.claude/settings.json` empêche les outils d'édition de toucher `tests/projet_a/`. Elle part du dossier où Claude Code est ouvert : il faut donc l'ouvrir **à la racine du dépôt**, et l'orchestrateur le vérifie. Testé : une modification d'un fichier de tests est refusée. La règle ne couvre pas les commandes shell : l'orchestrateur vérifie donc aussi que `git status tests/` est vide.
+- Les tests se lancent par un seul script, `tools/run-tests.sh`, qui n'accepte qu'un nom de fichier `test_*.py`. C'est la seule commande autorisée sans demande de permission, et une règle interdit aux agents de modifier ce script (testé). Le conteneur monte `tests/` en lecture seule. Avant, la règle autorisait la longue commande Docker suivie d'un `*` : on pouvait y glisser n'importe quelle commande.
+- Les sous-agents démarrent sans les fichiers CLAUDE.md (`omitClaudeMd: true`, Claude Code 2.1.271 minimum). Testé : le codeur ne voit pas CLAUDE.md, et il tourne bien sur `claude-sonnet-5-5`. Deux limites :
+  - il peut encore ouvrir le fichier avec son outil de lecture : le réglage retire CLAUDE.md du contexte de départ, il n'en interdit pas la lecture ;
+  - Claude Code lui recopie aussi les derniers messages de l'humain à l'orchestrateur, l'état Git, la date et l'environnement. Constaté dans l'historique du sous-agent ; la doc officielle ne parle pas des messages recopiés.
+
+  Le « contexte contrôlé » de l'architecture veut donc dire : pas de CLAUDE.md au départ, seulement l'entrée donnée par l'orchestrateur et ces quelques informations.
 - Le relecteur n'a aucun outil d'écriture.
 - Aucun agent ne commite, ne pousse ou n'installe de logiciel.
 
@@ -51,8 +55,8 @@
 1. Récupérer la dernière version : `git switch main`, puis `git pull`.
 2. Créer sa branche pour le ticket : `git switch -c <prenom>_T-0x`.
 3. Lancer Docker Desktop, puis `docker compose up -d`.
-4. Ouvrir une **nouvelle** session Claude Code dans le dossier du dépôt, taper `/model claude-opus-5-5`, puis écrire : « Fais le ticket T-0x ».
-5. Répondre aux questions de l'orchestrateur (prénom, estimation du temps). Le laisser travailler. Relire son compte rendu et le diff.
+4. Ouvrir une **nouvelle** session Claude Code **à la racine du dépôt** (version 2.1.271 ou plus récente : `claude --version`), taper `/model claude-opus-5-5`, puis écrire : « Fais le ticket T-0x ».
+5. Répondre aux questions de l'orchestrateur (prénom, estimation du temps). Ne pas lui coller d'autre texte : Claude Code recopie les derniers messages de l'humain aux sous-agents. Le laisser travailler. Relire son compte rendu et le diff.
 6. Commiter soi-même, avec les trailers `IA: genere` et `Run: <id de la session>`. Pousser la branche, ouvrir la PR. Un camarade relit et fusionne.
 
 **Travailler à plusieurs sans se gêner :**
@@ -100,7 +104,12 @@ Les autres tickets s'appuient dessus. Il faut donc s'y tenir.
 
 - **`backend/projet_a/errors.py`**
   - `ApiError(status: int, code: str, message: str, details: dict | None = None)` : l'exception que les routes du projet A lèvent pour une erreur métier, par exemple `ApiError(409, "VOLUME_EXCEEDED", "…")`.
-  - `new_router(**kwargs) -> APIRouter` : un routeur dont **toutes** les erreurs sortent au format `{code, message, details}` du contrat. Codes génériques : 401 `UNAUTHORIZED`, 403 `FORBIDDEN`, 404 `NOT_FOUND`, 409 `ALREADY_EXISTS` (contrainte d'unicité), 422 `VALIDATION_ERROR`.
+  - `new_router(**kwargs) -> APIRouter` : un routeur dont **toutes** les erreurs sortent au format `{code, message, details}` du contrat. Codes génériques : 401 `UNAUTHORIZED`, 403 `FORBIDDEN`, 404 `NOT_FOUND`, 409 `ALREADY_EXISTS` (contrainte d'unicité), 409 `IN_USE` (élément encore utilisé ailleurs), 422 `VALIDATION_ERROR`.
+  - **Comment** (piège relevé par Yousra le 2026-12-28) : `backend/main.py` et `backend/security.py` renvoient leurs erreurs au format `{"detail": ...}`. FastAPI ne permet pas un traitement d'erreurs propre à un seul routeur, et changer celui de l'application toucherait les routes du dépôt commun (interdit). `new_router()` crée donc un `APIRouter(route_class=...)` avec une classe de route à nous, qui attrape elle-même les erreurs et les convertit :
+    - `ApiError` → son code ;
+    - `HTTPException` → le code générique de son statut HTTP (les 401 et 403 viennent de `get_current_user` et `require_roles`) ;
+    - `RequestValidationError` → 422 `VALIDATION_ERROR` ;
+    - les erreurs PostgreSQL (psycopg) : `UniqueViolation` → 409 `ALREADY_EXISTS` ; `ForeignKeyViolation` → 409 `IN_USE` ou 422 `VALIDATION_ERROR`, avec la même règle que `backend/main.py` ; `CheckViolation` → 422 `VALIDATION_ERROR`.
   - Les routes du dépôt commun (`/auth`, `/users`…) gardent leur format actuel.
 - **Un fichier par partie**, chacun avec `router = new_router(tags=[...])` et encore aucune route : `departments.py`, `teachers.py`, `wishes.py`, `assignments.py`, `coverage.py`, `generation.py`, plus `__init__.py`.
 - **`backend/main.py`** : seulement les 6 lignes `app.include_router(...)` qui branchent ces routeurs.

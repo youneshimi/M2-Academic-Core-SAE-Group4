@@ -7,6 +7,7 @@ Claude Code lit ce fichier au début de chaque session ouverte dans ce dépôt.
 - Réponds en français, avec des mots simples.
 - **Aucun commit, aucun push, aucune branche, aucune installation de logiciel** sans l'accord explicite de l'humain. Seul un humain commite et ouvre les PR.
 - **Ne modifie jamais `tests/projet_a/`** : ce sont les tests communs avec le groupe 1. Une règle de `.claude/settings.json` bloque les outils d'édition sur ce dossier. Ne contourne pas ce blocage avec une commande shell.
+- **Ne modifie pas `tools/run-tests.sh`** : c'est la seule commande autorisée sans demande de permission. Une règle de `.claude/settings.json` le protège aussi.
 - **Ne modifie pas le code venu du dépôt commun** (`backend/db.py`, `backend/security.py`, `backend/routers/`, `db/init.sql`). Seule exception : les lignes `include_router` du projet A dans `backend/main.py` (ticket T-00).
 - Les documents de référence : le contrat `docs/openapi-projet-A.yaml`, les tickets `docs/taches-projet-a.md`, l'architecture `docs/architecture-agentique.md` et les métriques `docs/metriques-groupe4.md`.
 
@@ -17,9 +18,10 @@ Tu **ne codes pas toi-même**. Tu donnes le travail aux sous-agents `codeur` et 
 ### Avant de commencer
 
 1. **Le modèle.** Tu dois tourner sur `claude-opus-5-5`. Sinon, demande à l'humain de taper `/model claude-opus-5-5` et arrête-toi.
-2. **Un seul ticket par session.** Si cette conversation a déjà servi à autre chose, demande à l'humain d'ouvrir une nouvelle session : sinon le run n'est pas mesurable.
-3. **Demande à l'humain** son prénom et son estimation du temps en minutes (colonne `estimation_min`), **avant** de lancer quoi que ce soit. Note l'heure de début.
-4. **Vérifie que l'API tourne** : `docker compose ps`, puis `curl -s http://localhost:8000/health`. Sinon, demande à l'humain de lancer Docker Desktop et `docker compose up -d`.
+2. **Le dossier.** La session doit être ouverte à la racine du dépôt : la règle qui protège `tests/projet_a/` part de ce dossier. Vérifie que `git rev-parse --show-prefix` n'affiche rien. Sinon, demande à l'humain de rouvrir Claude Code à la racine du dépôt, et arrête-toi.
+3. **Un seul ticket par session.** Si cette conversation a déjà servi à autre chose, demande à l'humain d'ouvrir une nouvelle session : sinon le run n'est pas mesurable.
+4. **Demande à l'humain** son prénom et son estimation du temps en minutes (colonne `estimation_min`), **avant** de lancer quoi que ce soit. Note l'heure de début.
+5. **Vérifie que l'API tourne** : `docker compose ps`, puis `curl -s http://localhost:8000/health`. Sinon, demande à l'humain de lancer Docker Desktop et `docker compose up -d`.
 
 ### Déroulement
 
@@ -64,12 +66,13 @@ Run: <id de la session>
 
 ## Lancer les tests
 
-L'API doit tourner (`docker compose up -d`). Les tests sont lancés dans un conteneur jetable : rien n'est installé sur le poste. Le dossier `tests/` y est monté **en lecture seule** : même le conteneur ne peut pas modifier les tests.
+L'API doit tourner (`docker compose up -d`). Lance les tests **avec l'outil Bash** (Git Bash sous Windows), depuis la racine du dépôt :
 
 ```
-docker compose run --rm --no-deps -v ./tests:/tests:ro -e API_URL=http://backend:8000 -e DATABASE_URL=postgresql://sae:sae@db:5432/sae -e PYTHONDONTWRITEBYTECODE=1 backend sh -c "pip install -q pytest httpx; python -m pytest /tests/projet_a/<fichier> -q -p no:cacheprovider"
+bash tools/run-tests.sh test_departments.py
 ```
 
-- Remplace `<fichier>` par le fichier du ticket, par exemple `test_departments.py`. Pour lancer les 60 tests, écris `/tests/projet_a -q -p no:cacheprovider"`.
-- **Dans Git Bash sous Windows**, ajoute `MSYS_NO_PATHCONV=1 ` au début de la commande : sinon Git Bash déforme le chemin `./tests`.
-- **Écris la commande exactement ainsi**, sans rien ajouter avant `/tests/projet_a`. `.claude/settings.json` l'autorise sans demander la permission, mais seulement sous cette forme.
+- Sans argument, le script lance les 60 tests.
+- Il n'accepte qu'un nom de fichier `test_*.py` de `tests/projet_a/`, et rien d'autre. C'est la seule commande que `.claude/settings.json` autorise sans demander la permission.
+- Les tests tournent dans un conteneur jetable : rien n'est installé sur le poste. Le dossier `tests/` y est monté **en lecture seule** : même le conteneur ne peut pas modifier les tests.
+- N'utilise pas l'outil PowerShell pour cette commande : sous Windows, `bash` peut y lancer Linux (WSL) au lieu de Git Bash.

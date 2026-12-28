@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(docker compose run --rm --no-deps -v ./tests:/tests:ro -e API_URL=http://backend:8000 -e DATABASE_URL=postgresql://sae:sae@db:5432/sae -e PYTHONDONTWRITEBYTECODE=1 backend sh -c \"pip install -q pytest httpx; python -m pytest /tests/projet_a*)",
+      "Bash(MSYS_NO_PATHCONV=1 docker compose run --rm --no-deps -v ./tests:/tests:ro -e API_URL=http://backend:8000 -e DATABASE_URL=postgresql://sae:sae@db:5432/sae -e PYTHONDONTWRITEBYTECODE=1 backend sh -c \"pip install -q pytest httpx; python -m pytest /tests/projet_a*)",
+      "PowerShell(docker compose run --rm --no-deps -v ./tests:/tests:ro -e API_URL=http://backend:8000 -e DATABASE_URL=postgresql://sae:sae@db:5432/sae -e PYTHONDONTWRITEBYTECODE=1 backend sh -c \"pip install -q pytest httpx; python -m pytest /tests/projet_a*)"
+    ],
+    "deny": [
+      "Edit(/tests/projet_a/**)"
+    ]
+  }
+}

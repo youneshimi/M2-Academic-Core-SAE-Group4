@@ -1,0 +1,120 @@
+# Tâches du projet A : qui fait quoi
+
+> Écrit le 2026-12-27. **À compléter par le groupe : la colonne « Qui ».**
+>
+> Chaque membre travaille sur sa partie avec sa propre session Claude Code, qui sert d'orchestrateur. Les règles de l'orchestrateur sont dans `CLAUDE.md`, les sous-agents dans `.claude/agents/`.
+
+## 1. L'architecture en bref
+
+```
+ Humain : « Fais le ticket T-0x »
+    │
+    ▼
+ Orchestrateur : la session Claude Code (claude-opus-5-5)
+    │   lit le ticket, le contrat et les tests ; ne code pas lui-même
+    ▼
+ codeur (claude-sonnet-5-5)       écrit le code du ticket, lance les tests,
+    │                             corrige 3 fois au maximum
+    ▼
+ Orchestrateur                    relance les tests lui-même, vérifie
+    │                             que tests/ n'a pas bougé
+    ▼
+ relecteur (claude-opus-5-5)      lit seulement : compare au contrat,
+    │                             cherche les défauts que les tests ne voient pas
+    │   défaut bloquant → retour au codeur, une seule fois
+    ▼
+ Humain : relit, commite (trailers IA: et Run:), ouvre la PR
+```
+
+**Les garde-fous :**
+- Une règle de `.claude/settings.json` empêche les outils d'édition de toucher `tests/projet_a/`. Elle ne couvre pas les commandes shell : l'orchestrateur vérifie donc aussi que `git status tests/` est vide.
+- Le conteneur qui lance les tests monte `tests/` en lecture seule. La commande de test est autorisée sans demande de permission, mais seulement sous sa forme exacte (`.claude/settings.json`).
+- Les sous-agents ne reçoivent que leur entrée (`omitClaudeMd: true`) : le ticket, l'extrait du contrat, les fichiers autorisés. C'est le « contexte contrôlé » de l'architecture.
+- Le relecteur n'a aucun outil d'écriture.
+- Aucun agent ne commite, ne pousse ou n'installe de logiciel.
+
+### Pourquoi cette architecture
+
+| Façon de faire | Ce qu'elle apporte | Ce qu'elle coûte |
+| :--- | :--- | :--- |
+| **A.** Les 4 sous-agents de la v0.3 dès maintenant (planificateur, testeur, codeur, relecteur) | Des rôles très séparés | Plus de tokens et de temps par ticket. Le testeur n'a presque plus de rôle : les 60 tests communs existent déjà. Le découpage d'un ticket peut être fait par l'orchestrateur |
+| **B. Choisie :** orchestrateur + codeur + relecteur. Le testeur et le planificateur ne seront ajoutés que si une mesure montre qu'ils apportent quelque chose | C'est l'ordre déjà prévu par l'architecture (section 10). Moins de tokens, une mesure plus simple, une relecture indépendante | Moins de rôles à présenter tant qu'aucune mesure ne justifie les deux autres |
+| **C.** Une seule session, sans sous-agent | Le moins cher | Pas de relecture indépendante : en phase 1, un code passait 9 tests sur 9 avec 5 défauts. Et pas d'architecture agentique à présenter |
+
+**Le choix des modèles est un point de départ, à confirmer par la mesure :**
+- **Codeur sur Sonnet 5.5.** Un modèle plus petit et moins cher suffit peut-être quand la tâche est bien cadrée par des tests (*FrugalGPT*, Chen et al., 2023).
+- **Relecteur sur Opus 5.5.** Il tourne sur un autre modèle que le codeur, pour ne pas relire « son propre » travail, et il doit trouver ce que les tests ne voient pas.
+- Les modèles sont fixés par leur identifiant exact : les raccourcis `opus` et `sonnet` donnent aujourd'hui les versions 5.6.
+
+## 2. Comment travailler, pour chaque membre
+
+1. Récupérer la dernière version : `git switch main`, puis `git pull`.
+2. Créer sa branche pour le ticket : `git switch -c <prenom>_T-0x`.
+3. Lancer Docker Desktop, puis `docker compose up -d`.
+4. Ouvrir une **nouvelle** session Claude Code dans le dossier du dépôt, taper `/model claude-opus-5-5`, puis écrire : « Fais le ticket T-0x ».
+5. Répondre aux questions de l'orchestrateur (prénom, estimation du temps). Le laisser travailler. Relire son compte rendu et le diff.
+6. Commiter soi-même, avec les trailers `IA: genere` et `Run: <id de la session>`. Pousser la branche, ouvrir la PR. Un camarade relit et fusionne.
+
+**Travailler à plusieurs sans se gêner :**
+- 1 ticket = 1 branche = 1 PR.
+- Chaque ticket ne touche que ses fichiers (colonne « Fichiers autorisés ») : pas de conflit Git entre les tickets.
+- Après la fusion de T-00, chacun fait `git pull` sur `main` avant de créer sa branche.
+- `journal/taches.csv` : chacun ajoute sa ligne à la fin. Si Git signale un conflit sur ce fichier, on garde les deux lignes.
+- Un test qui échoue parce qu'un autre ticket n'est pas encore fusionné ne compte pas comme un échec du codeur. On le note dans la colonne `commentaire`, et on relance après la fusion.
+
+## 3. Les tickets de code
+
+Les tests de chaque ticket créent leurs données directement dans la base : les tickets sont presque indépendants. Les 12 tests de `test_access.py` (jeton absent, rôle insuffisant) passeront peu à peu, chacun avec la partie qu'il touche.
+
+| Ticket | Partie | Routes | Fichiers autorisés | Tests | Dépend de | Qui |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **T-00** | Base commune du projet A | aucune | `backend/projet_a/` (voir ci-dessous) et les lignes `include_router` de `backend/main.py` | aucun test propre : T-01 le vérifie | rien, **à faire en premier** | |
+| **T-01** | Départements | `GET` `POST` `/departments`, `GET` `PUT` `/departments/{id}` | `backend/projet_a/departments.py` | `test_departments.py` (5, dont `test_crud_admin`, qui attend T-01b) | T-00 | |
+| **T-02** | Enseignants | `GET /teachers`, `GET` `PUT` `/teachers/{user_id}/profile`, `GET /teachers/{user_id}/service` | `backend/projet_a/teachers.py` | `test_teachers.py` (8) | T-00. Le test `test_bilan_de_service_hetd` a besoin de `POST /assignments` (T-04) | |
+| **T-03** | Vœux | `GET` `POST` `/wishes`, `PUT` `DELETE` `/wishes/{id}` | `backend/projet_a/wishes.py` | `test_wishes.py` (9, dont 2 qui attendent T-03b) | T-00 | |
+| **T-04** | Affectations | `GET` `POST` `/assignments`, `PUT` `DELETE` `/assignments/{id}`, `POST /assignments/validate` | `backend/projet_a/assignments.py` | `test_assignments.py` (14, dont `test_devalidation_par_admin`, qui attend T-04b) | T-00. **Commencer par `POST /assignments`** : T-02, T-05 et T-06 en ont besoin | |
+| **T-05** | Couverture | `GET /subjects/{id}/coverage` | `backend/projet_a/coverage.py` | `test_coverage.py` (5, dont `test_couverture_annuelle_only_uncovered`, qui attend T-05b) | T-00. Deux tests ont besoin de `POST /assignments` (T-04) | |
+| **T-06** | Génération et historique | `POST /assignments/generate`, `GET /assignments/runs`, `GET /assignments/runs/{id}` | `backend/projet_a/generation.py` et `backend/projet_a/algorithmes/` | `test_generate.py` (7) | T-04, la conception de l'algorithme (T-ALGO) et **l'accord du groupe 1** sur ses 3 routes et sur le nom de la route (H-006) | |
+
+**Un ordre possible à 5 :** une personne fait T-00 puis T-01, pour donner l'exemple aux autres. Dès que T-00 est fusionné, les quatre autres prennent T-02, T-03, T-04 et T-05 en parallèle. T-06 vient à la fin.
+
+### Les routes en attente de l'accord du groupe 1
+
+Votre règle (architecture, section 1) : une route n'est codée qu'une fois validée avec le groupe 1. Ces 7 opérations ne figurent pas dans le document commun `Plan_Projet_M2` (CHANGELOG, H-006). Elles sont donc sorties des tickets principaux.
+
+- **En attendant l'accord**, les tests listés ci-dessous restent en échec. Ce n'est pas un échec du codeur : on le note dans la colonne `commentaire`.
+- **Après l'accord**, noté dans le CHANGELOG, chaque route devient un petit ticket à part, avec sa propre PR.
+- **Si le groupe 1 refuse une route**, on la retire du contrat, et les tests concernés sont à revoir avec lui : ce sont des tests communs.
+
+| Ticket | Route | Tests qui l'attendent | Qui |
+| :--- | :--- | :--- | :--- |
+| **T-01b** | `DELETE /departments/{id}` | `test_crud_admin` (`test_departments.py`) | |
+| **T-03b** | `PUT /wishes/{id}/status` (accepter ou refuser un vœu) | `test_cycle_accepte_puis_verrouille`, `test_statut_invalide_422` (`test_wishes.py`) | |
+| **T-04b** | `POST /assignments/unvalidate` (annuler la validation d'une année) | `test_devalidation_par_admin` (`test_assignments.py`) et un cas de `test_access.py` | |
+| **T-05b** | `GET /coverage` (couverture de toutes les UE d'une année) | `test_couverture_annuelle_only_uncovered` (`test_coverage.py`) | |
+| **T-06** | `POST /assignments/generate`, `GET /assignments/runs`, `GET /assignments/runs/{id}` | les 7 tests de `test_generate.py` et deux cas de `test_access.py` | voir le tableau du dessus |
+
+### Ce que T-00 doit produire
+
+Les autres tickets s'appuient dessus. Il faut donc s'y tenir.
+
+- **`backend/projet_a/errors.py`**
+  - `ApiError(status: int, code: str, message: str, details: dict | None = None)` : l'exception que les routes du projet A lèvent pour une erreur métier, par exemple `ApiError(409, "VOLUME_EXCEEDED", "…")`.
+  - `new_router(**kwargs) -> APIRouter` : un routeur dont **toutes** les erreurs sortent au format `{code, message, details}` du contrat. Codes génériques : 401 `UNAUTHORIZED`, 403 `FORBIDDEN`, 404 `NOT_FOUND`, 409 `ALREADY_EXISTS` (contrainte d'unicité), 422 `VALIDATION_ERROR`.
+  - Les routes du dépôt commun (`/auth`, `/users`…) gardent leur format actuel.
+- **Un fichier par partie**, chacun avec `router = new_router(tags=[...])` et encore aucune route : `departments.py`, `teachers.py`, `wishes.py`, `assignments.py`, `coverage.py`, `generation.py`, plus `__init__.py`.
+- **`backend/main.py`** : seulement les 6 lignes `app.include_router(...)` qui branchent ces routeurs.
+- **Les rôles** : on réutilise `require_roles(...)` de `backend/security.py`. La règle « TEACHER (soi) » est vérifiée dans chaque route.
+- Les codes génériques ci-dessus ne sont pas encore dans le contrat : il faudra les y ajouter, en passant par le CHANGELOG.
+
+## 4. Les tâches sans code de l'application
+
+| Tâche | Contenu | Pourquoi | Qui |
+| :--- | :--- | :--- | :--- |
+| **T-MESURE** | Script qui lit les transcripts d'un run : la session principale, et les sous-agents dans `~/.claude/projects/<projet>/<session>/subagents/agent-<id>.jsonl`. Il compte chaque réponse une seule fois (`message.id`) et remplit les tokens, le coût et la durée de `journal/taches.csv`. Ensuite, `journal/stats.py` | Sans lui, les colonnes de tokens restent vides. **Urgent :** Claude Code efface les transcripts au bout de 30 jours par défaut | |
+| **T-ALGO** | Concevoir l'algorithme de répartition sur papier : un glouton d'abord, puis une amélioration. Noter la complexité, les limites, les alternatives | Le cadrage l'exige du groupe (« absolument pas » exempté). À faire avant T-06 | |
+| **T-GROUPE1** | Faire valider par le groupe 1 les 7 opérations en attente et le nom de la route de génération (H-006 du CHANGELOG) | Sans accord, ces routes ne doivent pas être codées | |
+| **T-CI** | GitHub Actions : lancer les 60 tests à chaque PR | Demandé par le Plan du projet | |
+| **T-ETAT-ART** | État de l'art des architectures agentiques, avec des sources | Attendu du groupe agentique par le cadrage | |
+| **T-RELECTURE** | Évaluer le code du groupe 1 | Demandé par le cadrage (« évaluer le code des autres ») | |
+| **T-JOURNAL** | Compléter les « à compléter » de `docs/journal.md` (surtout les durées) | Le journal sert au rapport | |

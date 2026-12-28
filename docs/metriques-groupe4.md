@@ -17,7 +17,7 @@ La grille a trois parties :
 | :--- | :--- |
 | Agent | Claude Code, avec l'abonnement Claude Pro. Le cadrage prévoyait un modèle local : **le prof a accepté ce changement** (signalé le 2026-12-27) |
 | Modèle | **Opus 5.5**, un modèle Claude en ligne, fixé par son identifiant exact : `/model claude-opus-5-5`. Le modèle est noté à chaque run |
-| Architecture | Orchestrateur (la session Claude Code) → planificateur → testeur → codeur → relecteur → superviseur humain. 3 boucles de correction au maximum. Les sous-agents sont **à créer** dans `.claude/agents/` |
+| Architecture | Orchestrateur (la session Claude Code, Opus 5.5) → codeur (Sonnet 5.5) → relecteur (Opus 5.5) → superviseur humain. 3 boucles de correction au maximum. Le planificateur et le testeur ne seront ajoutés que si une mesure le justifie. Fiches dans `.claude/agents/` (créées le 2026-12-27) |
 | Droits de l'agent | Aucun commit, aucun push, aucune installation. Seul un humain commite |
 | Coût | L'abonnement (montant à noter), plus un coût en équivalent API pour se comparer au groupe 3 |
 
@@ -50,7 +50,7 @@ Vérifié le 2026-12-27 sur une vraie session :
 - **Une même réponse est écrite sur plusieurs lignes, qui répètent ses tokens.** Il faut la compter une seule fois, avec son identifiant (`message.id`). Sur cette session, additionner toutes les lignes donne 1 798 658 tokens de sortie, au lieu de 603 936 : trois fois trop.
 - **Les lignes de type `user` ne sont pas toutes des prompts.** Sur 400 lignes, 303 sont des résultats d'outils. Il ne faut compter que les messages écrits par un humain.
 - **Claude Code calcule lui-même un coût en dollars** (lignes `cost-state`, champ `totalCostUSD`). Ces lignes ne sont pas écrites à chaque réponse : il faut prendre la dernière et vérifier qu'elle couvre tout le run.
-- **Les sous-agents :** l'endroit où leurs tokens sont enregistrés reste à vérifier au premier run.
+- **Les sous-agents ont leurs propres fichiers :** `~/.claude/projects/<projet>/<session>/subagents/agent-<id>.jsonl` (documentation de Claude Code, lue le 2026-12-27). Il faut les additionner à la session principale. Claude Code les efface au bout de 30 jours par défaut.
 - **Le transcript n'est jamais copié tel quel dans le dépôt.** Il peut contenir des informations personnelles.
 
 ### Règle des trailers

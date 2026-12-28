@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from db import query
+from projet_a import assignments, coverage, departments, generation, teachers, wishes
 from routers import academic, auth, groups, users
 
 app = FastAPI(title="SAE - API")
@@ -24,6 +25,12 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(academic.router)
 app.include_router(groups.router)
+app.include_router(departments.router)
+app.include_router(teachers.router)
+app.include_router(wishes.router)
+app.include_router(generation.router)
+app.include_router(assignments.router)
+app.include_router(coverage.router)
 
 
 # Contraintes PostgreSQL -> codes HTTP lisibles

@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bash tools/run-tests.sh *)"
+    ],
+    "deny": [
+      "Edit(/tests/projet_a/**)",
+      "Edit(/tools/run-tests.sh)"
+    ]
+  }
+}

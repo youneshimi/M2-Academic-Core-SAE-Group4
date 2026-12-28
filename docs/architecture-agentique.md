@@ -1,6 +1,8 @@
 # Architecture agentique : groupe 4 (projet A)
 
-> **Brouillon v0.3, à valider en groupe.** La v0.3 change l'outillage (décision du 2026-12-04) : **Claude Code orchestre des sous-agents**. Le prof a accepté ce changement (signalé le 2026-12-27).
+> **Brouillon v0.4, à valider en groupe.** La v0.4 (2026-12-27) crée les deux premiers sous-agents, `codeur` et `relecteur`, les règles de l'orchestrateur (`CLAUDE.md`) et le découpage en tickets (`docs/taches-projet-a.md`). Le planificateur et le testeur ne seront ajoutés que si une mesure le justifie (section 10).
+>
+> La v0.3 changeait l'outillage (décision du 2026-12-04) : **Claude Code orchestre des sous-agents**. Le prof a accepté ce changement (signalé le 2026-12-27).
 >
 > Le reste ne change pas : l'unité de travail, les tests communs, les rôles, la supervision humaine et les mesures.
 >
@@ -14,7 +16,7 @@
 - **Le contrat fait foi.**
   - Les routes à développer sont celles de `docs/openapi-projet-A.yaml` (H-005).
   - Le schéma est celui de `db/projet_a.sql` (H-002, H-004).
-  - Les deux sont au statut PROPOSÉ. Une route n'est développée qu'une fois sa spec validée avec le groupe 1.
+  - Une route n'est développée qu'une fois sa spec validée avec le groupe 1. Le 2026-12-27, 18 opérations sur 25 le sont : elles figurent à l'identique dans le document commun `Plan_Projet_M2` (H-006). On peut donc commencer, par exemple par `/departments`. Les 7 autres (dont la génération) attendent l'accord du groupe 1. Le schéma (H-002, H-004) reste au statut PROPOSÉ.
 - **Les tests d'acceptation sont communs avec le groupe 1.**
   - Les 60 tests de `tests/projet_a/` sont écrits avant le code.
   - Aucun agent ne les modifie : ce sont eux qui rendent les deux groupes comparables.
@@ -48,23 +50,23 @@ Définitions reprises de la grille de métriques :
  └─────────────────────────────────────────┘
     │  il lance un sous-agent par rôle, avec seulement ce dont il a besoin
     ▼
- ┌───────────────┐   un humain valide le découpage
+ ┌───────────────┐   v0.4 : pas encore créé, l'orchestrateur fait ce travail
  │ Planificateur │──▶ sous-tâches minuscules (une route ou une fonction)
  └───────────────┘
     │
     ▼
- ┌───────────────┐   les tests de la route doivent ÉCHOUER au départ
+ ┌───────────────┐   v0.4 : pas encore créé, l'orchestrateur choisit le fichier de tests
  │   Testeur     │──▶ choisit les tests de tests/projet_a qui couvrent la route (lecture seule)
  └───────────────┘    et ajoute des tests complémentaires si besoin, relus par un humain
     │
     ▼
- ┌───────────────┐   tests + ruff après chaque modification, 3 boucles maximum
- │   Codeur      │──▶ le code
+ ┌───────────────┐   tests après chaque modification, 3 boucles maximum
+ │   Codeur      │──▶ le code (claude-sonnet-5-5)
  └───────────────┘    au plafond sans succès : on passe la main à l'humain
     │
     ▼
  ┌───────────────┐   checklist issue de la phase 1 et du contrat
- │  Relecteur    │──▶ docs/relectures/PR-<n>-<route>.md
+ │  Relecteur    │──▶ docs/relectures/T-<n>-<partie>.md (claude-opus-5-5)
  └───────────────┘    défaut bloquant : retour au codeur (1 fois)
     │
     ▼
@@ -86,7 +88,11 @@ Définitions reprises de la grille de métriques :
 | **Relecteur** | Le diff, la checklist et la liste des fichiers du ticket | Un rapport dans `docs/relectures/` : défauts bloquants ou non, hallucinations, fichiers hors périmètre | Sous-agent en lecture seule, puis vérification humaine | Un défaut bloquant renvoie au codeur une seule fois |
 | **Superviseur (humain)** | Tout ce qui précède | <ul><li>les décisions ;</li><li>les commits avec trailers ;</li><li>la PR ;</li><li>la ligne de `journal/taches.csv`</li></ul> | git, GitHub | Le seul à commiter |
 
-**Les sous-agents sont la partie conçue par le groupe.** Chacun est défini dans un fichier `.claude/agents/<rôle>.md`, qui fixe sa consigne, les outils auxquels il a droit et son modèle. Ces fichiers sont **à créer**.
+**Les sous-agents sont la partie conçue par le groupe.** Chacun est défini dans un fichier `.claude/agents/<rôle>.md`, qui fixe sa consigne, les outils auxquels il a droit et son modèle.
+- **En v0.4, deux existent :** `codeur.md` (Sonnet 5.5) et `relecteur.md` (Opus 5.5, outils de lecture seulement). Le planificateur et le testeur ne sont pas encore créés : l'orchestrateur fait leur travail.
+- Les sous-agents démarrent sans `CLAUDE.md` (`omitClaudeMd: true`) : ils reçoivent leur entrée, plus quelques informations que Claude Code ajoute (derniers messages de l'humain, état Git, date). Testé le 2026-12-28 : le codeur ne voit pas `CLAUDE.md`.
+- Les tests communs sont protégés par une règle de `.claude/settings.json`, qui interdit `Edit(/tests/projet_a/**)`. Elle part du dossier où Claude Code est ouvert, donc la racine du dépôt. Elle ne couvre pas les commandes shell : l'orchestrateur vérifie aussi `git status tests/`.
+- Les tests se lancent par `tools/run-tests.sh`, la seule commande autorisée sans demande de permission. Le script n'accepte qu'un nom de fichier de tests, et les agents ne peuvent pas le modifier (relecture de Yousra, 2026-12-28).
 - Un rôle en lecture seule ne reçoit pas les outils d'écriture.
 - La limite du testeur à son dossier se règle avec les permissions de Claude Code. À défaut, elle se vérifie sur le diff.
 
@@ -131,7 +137,7 @@ Définitions reprises de la grille de métriques :
 | Brique | Choix | Remarque |
 | :--- | :--- | :--- |
 | Orchestrateur | Claude Code, avec l'abonnement Claude Pro. Modèle de référence : Opus 5.5 (`claude-opus-5-5`) | Il lance les sous-agents et s'arrête aux points de validation humaine |
-| Sous-agents | Un fichier par rôle dans `.claude/agents/`, **à créer** | Il fixe la consigne, les outils autorisés et le modèle de chaque rôle |
+| Sous-agents | Un fichier par rôle dans `.claude/agents/`. Créés en v0.4 : `codeur` et `relecteur` | Il fixe la consigne, les outils autorisés et le modèle de chaque rôle |
 | Tests | `tests/projet_a/` (60 tests, rapport JUnit) et pytest-cov ; plus tard Schemathesis | Les tests unitaires de l'algorithme sont en Python pur |
 | Qualité | ruff, radon, import-linter, vulture et knip (fichiers orphelins), SonarQube Cloud | ruff tourne dans la boucle du codeur |
 | Sécurité | bandit, pip-audit, npm audit, gitleaks | En CI |
@@ -146,14 +152,14 @@ La référence est la **grille de métriques du groupe 4**, dans `docs/metriques
 | Transcript de la session Claude Code (`~/.claude/projects/<projet>/<session>.jsonl`) | Chaque réponse, avec l'heure, le modèle et les tokens (entrée, sortie, cache) | Claude Code, automatiquement | En place, vérifié le 2026-12-04. Le script d'extraction est à écrire |
 | `journal/taches.csv` | Une ligne par tâche (colonnes ci-dessous) | L'orchestrateur, complété par le superviseur | En-tête créé |
 | Trailers de commit | `IA: genere`, `IA: retouche`, `IA: manuel`, `Corrige: <sha>`, `Run: <id de session>` | Le superviseur | Obligatoires sur les commits de code du projet A, à partir du premier |
-| `docs/relectures/` | Un fichier par PR, défauts classés par type | Le relecteur, vérifié par un humain | Créé à la première PR |
+| `docs/relectures/` | Un fichier par ticket (`T-<n>-<partie>.md`), défauts classés par type | Le relecteur ; l'orchestrateur l'enregistre, un humain le vérifie | Créé au premier ticket |
 | `journal/stats.py` | Agrégation du journal, des trailers et de git | À écrire | n/a |
 | `docs/retros/sprint-N.md` | Ce qui a marché, ce qui a coincé (avec les chiffres de `stats.py`), ce qu'on change dans l'architecture | Le groupe | Au premier sprint |
 | `docs/phase1-bilan.md` | Ce qui a été fait et mesuré en phase 1 | n/a | Figé |
 
 **Deux points à savoir sur les transcripts :**
 - **Ils ne sont pas copiés tels quels dans le dépôt.** Ils sont sur le poste de la personne qui lance le run et peuvent contenir des informations personnelles. Un script en extrait seulement les chiffres.
-- **Les tokens des sous-agents :** il reste à vérifier, au premier run, où ils sont enregistrés.
+- **Les tokens des sous-agents** sont dans des fichiers à part : `~/.claude/projects/<projet>/<session>/subagents/agent-<id>.jsonl` (documentation de Claude Code, lue le 2026-12-27). Le script doit les lire aussi. Claude Code efface ces fichiers au bout de 30 jours par défaut.
 
 **Un piège de comptage :** une même réponse est écrite sur plusieurs lignes du transcript, qui répètent ses tokens. Il faut la compter une seule fois. Le détail et les chiffres sont dans `docs/metriques-groupe4.md`.
 
@@ -190,20 +196,23 @@ La référence est la **grille de métriques du groupe 4**, dans `docs/metriques
 ## 8. Ce qui dépend des autres groupes
 
 - **L'authentification du socle.** Elle est codée dans le dépôt commun depuis le 2026-11-13, et dans notre fork depuis la fusion du 2026-12-04 (voir `docs/journal.md`). Le login ne bloque donc plus les tests du projet A. **Reste à régler :** notre proposition de contrat `docs/openapi-auth.yaml` (H-003) ne décrit pas l'API telle qu'elle est codée, par exemple sur la durée du jeton, le format des erreurs et la suppression d'un utilisateur.
-- **La validation du contrat et du schéma (H-004, H-005) avec le groupe 1.** Les questions ouvertes du CHANGELOG changent certains tests, par exemple : valider une année avec des heures non couvertes, est-ce un blocage ou un avertissement ?
+- **La validation du contrat et du schéma avec le groupe 1.**
+  - Contrat (H-005) : 18 opérations sur 25 sont validées par le document commun `Plan_Projet_M2` (H-006). Les 7 autres attendent l'accord du groupe 1, dont la route de génération : `POST /services/generate` dans le document commun, `POST /assignments/generate` chez nous et dans les tests.
+  - Schéma (H-004) : toujours au statut PROPOSÉ.
+  - Les questions ouvertes du CHANGELOG changent certains tests, par exemple : valider une année avec des heures non couvertes, est-ce un blocage ou un avertissement ?
 - **La révocation des jetons.** L'API commune garde les jetons révoqués en mémoire : ils sont oubliés quand le serveur redémarre. Notre proposition H-003 demandait une révocation stockée. C'est un point à remonter aux 4 groupes, pas une table à ajouter de notre côté.
 - **La grille de métriques.** Notre version 2, adaptée à Claude Code, est dans `docs/metriques-groupe4.md`. Elle est à recopier dans le document commun et à valider avec les autres groupes.
 
 ## 9. Questions ouvertes
 
-1. **Le modèle des sous-agents.** Le même que l'orchestrateur, ou un modèle plus petit pour les rôles simples ? À décider par une mesure.
-2. **Le relecteur** doit-il utiliser un autre modèle que le codeur, pour ne pas relire son propre travail ?
-3. **Les tokens de cache.** On propose une colonne à part, `tokens_cache`, comme le groupe 3. Il reste à vérifier avec lui qu'on compte de la même façon.
-4. **Qui lance les runs ?** L'abonnement est personnel. Le rôle de superviseur peut-il tourner entre les membres du groupe ?
-5. **Quel contrat d'authentification fait foi ?** Le code du dépôt commun et notre proposition `docs/openapi-auth.yaml` diffèrent. Il faut aligner l'un sur l'autre avec les 4 groupes, en passant par le changelog.
-6. **Le rôle du testeur**, maintenant que les tests d'acceptation sont communs : se limite-t-il aux tests complémentaires et aux tests unitaires de l'algorithme ? Dans quel dossier ?
+1. **Le modèle des sous-agents.** Point de départ en v0.4 : codeur sur Sonnet 5.5, relecteur sur Opus 5.5. À confirmer par une mesure, par exemple en refaisant un ticket avec le codeur sur Opus 5.5.
+2. **Les tokens de cache.** On propose une colonne à part, `tokens_cache`, comme le groupe 3. Il reste à vérifier avec lui qu'on compte de la même façon.
+3. **Quel contrat d'authentification fait foi ?** Le code du dépôt commun et notre proposition `docs/openapi-auth.yaml` diffèrent. Il faut aligner l'un sur l'autre avec les 4 groupes, en passant par le changelog.
+4. **Le rôle du testeur**, maintenant que les tests d'acceptation sont communs : se limite-t-il aux tests complémentaires et aux tests unitaires de l'algorithme ? Dans quel dossier ? Il n'est pas créé en v0.4.
 
 Questions réglées :
+- **Le modèle du relecteur** (v0.4, 2026-12-27). Il tourne sur un autre modèle que le codeur (Opus 5.5 contre Sonnet 5.5), pour ne pas relire son propre travail.
+- **Qui lance les runs** (2026-12-27). Chaque membre a Claude Code avec Opus 5.5 et lance les runs de ses propres tickets (`docs/taches-projet-a.md`).
 - **Le format des tickets** (depuis la v0.1). C'est une route du contrat par ticket, suivie dans GitHub Projects, avec une PR par ticket.
 - **Les fichiers de la phase 1** (depuis la v0.3). Ils sont retirés du dépôt, et ce qui a été fait est gardé dans `docs/phase1-bilan.md`.
 - **L'accord du prof** (réglée, signalé le 2026-12-27). Il accepte Claude Code à la place du modèle local.
@@ -213,10 +222,10 @@ Questions réglées :
 ## 10. Ordre de construction
 
 1. **Valider ce document en groupe.** L'accord du prof sur le changement d'outil est obtenu.
-2. **Créer les sous-agents** dans `.claude/agents/`, dans cet ordre : codeur, relecteur, testeur, planificateur. On mesure ce que chacun apporte.
+2. **Créer les sous-agents** dans `.claude/agents/`, dans cet ordre : codeur, relecteur, testeur, planificateur. On mesure ce que chacun apporte. Codeur et relecteur : faits le 2026-12-27 (v0.4).
 3. **Le journal des tâches :** en-tête de `journal/taches.csv` (fait), script d'extraction des tokens et des durées depuis les transcripts, puis `journal/stats.py`.
 4. **Comparer avec la phase 1 :** relancer la consigne `tools/prompts/demo_departments.txt` avec Claude Code, et comparer avec les deux runs de la phase 1 (`docs/phase1-bilan.md`, section 4.6).
-5. **Premier ticket mesuré : `/departments`.** Le login est disponible depuis la fusion du 2026-12-04. C'est un CRUD simple, avec 5 tests dédiés en plus des contrôles d'accès.
+5. **Premiers tickets mesurés :** T-00 (base commune du projet A), puis `/departments` (T-01), qui sert d'exemple. Les autres parties suivent en parallèle, une par membre, selon `docs/taches-projet-a.md`. Le login est disponible depuis la fusion du 2026-12-04.
 
 ## Références
 

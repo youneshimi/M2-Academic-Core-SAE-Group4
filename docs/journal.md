@@ -261,6 +261,63 @@ Les décisions importantes vont aussi dans le tableau « Décisions » en bas, a
 - Demander au groupe 3 son script `tokens.py`, pour compter de la même façon.
 - Décider qui code `/departments`, et créer le sous-agent codeur.
 
+## 2026-12-27 (suite) : routes validées, architecture des agents, tickets
+
+- **Qui :** El Mehdi.
+- **Durée :** _à compléter_
+- **Outils d'IA :** Claude Code (Opus 5.5), pour comparer les routes, écrire les fichiers des agents et les tickets. Ce travail sur les documents n'est pas un run mesuré. **Aucun code du projet A n'a été écrit.**
+
+### Ce qui a été fait
+
+- **Routes comparées avec le document commun `Plan_Projet_M2`** (partie « Socle commun Services », p. 40-41). Sur les 25 opérations de notre contrat, 18 y figurent à l'identique : elles sont validées. Les 7 autres attendent l'accord du groupe 1. `CHANGELOG.md` : H-005 passe à « VALIDÉ EN PARTIE », nouvelle entrée H-006. Un message pour le groupe 1 est prêt.
+- **Architecture v0.4** (`docs/architecture-agentique.md`) :
+  - `CLAUDE.md` : les règles de l'orchestrateur, lues par Claude Code au démarrage ;
+  - `.claude/agents/codeur.md` (Sonnet 5.5) et `.claude/agents/relecteur.md` (Opus 5.5, lecture seule) ;
+  - le planificateur et le testeur ne seront ajoutés que si une mesure le justifie, comme le prévoyait la section 10.
+- **Les tests communs sont protégés trois fois :** une règle de `.claude/settings.json` interdit de les modifier avec les outils d'édition, l'orchestrateur vérifie `git status tests/`, et le conteneur de test les monte en lecture seule.
+- **La commande de test est autorisée sans demande de permission**, mais seulement sous sa forme exacte.
+- **Les tickets** sont dans `docs/taches-projet-a.md` : T-00 à T-06, les petits tickets des routes en attente (T-01b, T-03b, T-04b, T-05b) et les tâches sans code. La colonne « Qui » est à remplir par le groupe.
+
+### Ce qu'on a appris
+
+- **On peut fixer le modèle exact d'un sous-agent** dans sa fiche. Mais si l'orchestrateur indique un modèle au moment de l'appeler, ce choix passe devant : `CLAUDE.md` l'interdit.
+- **Les tokens des sous-agents sont dans des fichiers à part** : `~/.claude/projects/<projet>/<session>/subagents/agent-<id>.jsonl`. Claude Code efface ces historiques au bout de 30 jours par défaut : le script de mesure ne doit pas trop tarder.
+- **Git Bash sous Windows déforme les chemins passés à `docker -v`.** Il faut ajouter `MSYS_NO_PATHCONV=1` devant la commande. Vérifié sur le poste.
+- **Une erreur de comparaison, corrigée le même jour.** La première comparaison disait que notre contrat n'avait pas le paramètre `academic_year_id` sur `GET /teachers/{user_id}/service`. Il y est, mais défini à part (paramètre partagé `AcademicYearIdRequired`) : le script ne l'avait pas vu. Leçon : un résultat produit par l'IA se vérifie à la source.
+
+### Prochaines étapes
+
+- Envoyer le message au groupe 1 (référent API), puis noter sa réponse dans le CHANGELOG.
+- Faire un essai à une seule personne avec T-00, avant de lancer les autres tickets.
+- Partager ces fichiers sur GitHub : branche, commit, PR.
+- Répartir les tickets et les tâches sans code (colonne « Qui »).
+- Écrire le script de mesure des tokens.
+
+## 2026-12-28 : relecture de la PR #5 par Yousra
+
+- **Qui :** Yousra (relecture), El Mehdi (corrections).
+- **Durée :** _à compléter_
+- **Outils d'IA :** Claude Code (Opus 5.5), pour vérifier les remarques et corriger les fichiers, et un appel court au sous-agent codeur pour tester sa configuration. Ce n'est pas un run mesuré. **Aucun code du projet A n'a été écrit.**
+
+### Ce que la relecture a trouvé
+
+- **L'autorisation de la commande de test était trop large.** Elle finissait par un `*` placé dans les guillemets de `sh -c "..."` : on pouvait y glisser n'importe quelle commande, lancée sans demande de permission, dans un conteneur qui peut écrire dans `backend/` et joindre la base. Corrigé : un script `tools/run-tests.sh`, qui n'accepte qu'un nom de fichier `test_*.py`. C'est la seule commande autorisée, et les agents n'ont pas le droit de le modifier. Essayé avec 5 entrées piégées : toutes refusées.
+- **Deux garde-fous étaient présentés comme acquis sans avoir été testés.** Testés le jour même :
+  - la règle qui protège `tests/projet_a/` marche, à condition d'ouvrir Claude Code à la racine du dépôt (le `/` de la règle part de ce dossier). L'orchestrateur le vérifie maintenant ;
+  - `omitClaudeMd` existe et marche : le codeur ne voit pas `CLAUDE.md`. Le même essai confirme que l'identifiant `claude-sonnet-5-5` fonctionne.
+- **Un piège dans T-00.** Le dépôt commun renvoie ses erreurs au format `{"detail"}`, et FastAPI ne permet pas un traitement d'erreurs propre à un routeur. La solution, une classe de route à nous, est maintenant écrite dans le ticket.
+
+### Ce qu'on a appris
+
+- **Claude Code recopie aux sous-agents les derniers messages de l'humain à l'orchestrateur**, marqués « pour contexte seulement ». Constaté dans l'historique du sous-agent ; la doc officielle ne le dit pas. Conséquence : dans une session de ticket, on n'envoie à l'orchestrateur que la demande et ses réponses.
+- **Une relecture humaine trouve ce que l'IA a laissé passer.** L'IA avait proposé l'autorisation trop large, en jugeant le risque limité à un conteneur jetable. En fait, ce conteneur peut écrire dans `backend/`.
+- **Un garde-fou ne compte que s'il a été testé.** Un test sans risque : demander une modification avec un texte qui n'existe pas dans le fichier. Si la règle ne bloquait pas, rien ne serait changé.
+
+### Prochaines étapes
+
+- Pousser ces corrections sur la branche `mehdi_agents` : la PR #5 se met à jour toute seule. Yousra relit, puis on fusionne.
+- Ensuite, l'essai pilote T-00.
+
 ---
 
 ## Décisions
@@ -270,5 +327,6 @@ Les décisions importantes vont aussi dans le tableau « Décisions » en bas, a
 | 2026-11-20 | 60 tests d'acceptation communs avec le groupe 1, écrits avant le code | Les mêmes tests pour le groupe classique et le groupe agentique rendent les métriques comparables | Des tests écrits par notre agent testeur |
 | _à dater_ (grille de métriques) | Une tâche = une route du contrat = un ticket = une PR. Un sprint = les dates du tableau GitHub Projects | Une unité de mesure commune avec les autres groupes | n/a |
 | 2026-12-04 (accepté par le prof, signalé le 2026-12-27 ; **à valider** en groupe) | Claude Code, avec l'abonnement Claude Pro, orchestre des sous-agents. Modèle de référence : Opus 5.5 (`claude-opus-5-5`), fixé le 2026-12-27 | _À compléter par le groupe._ Faits constatés : le serveur local ne démarre plus sur le poste de référence, et le modèle local a montré ses limites en phase 1 | L'outillage local de la phase 1, arrêté |
+| 2026-12-27 (**à valider** en groupe) | Architecture v0.4 : l'orchestrateur (Opus 5.5) fait travailler un codeur (Sonnet 5.5) et un relecteur (Opus 5.5, lecture seule). Une session et un ticket par membre | Le moins de sous-agents possible pour commencer, comme prévu par la section 10 de l'architecture : moins de tokens, une mesure plus simple. Le relecteur tourne sur un autre modèle que le codeur, et il trouve ce que les tests ne voient pas (phase 1 : 9 tests sur 9, mais 5 défauts) | Les 4 sous-agents dès maintenant (le testeur n'a presque plus de rôle, les 60 tests communs existent déjà) ; une seule session sans sous-agent (pas de relecture indépendante) |
 
 **Note :** les décisions de la phase 1 et leurs alternatives écartées sont dans `docs/phase1-bilan.md`, section 6. La décision du 2026-12-04 les remplace.

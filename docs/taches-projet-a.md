@@ -72,7 +72,8 @@ Les tests de chaque ticket créent leurs données directement dans la base : les
 
 | Ticket | Partie | Routes | Fichiers autorisés | Tests | Dépend de | Qui |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **T-00** | Base commune du projet A | aucune | `backend/projet_a/` (voir ci-dessous) et les lignes `include_router` de `backend/main.py` | aucun test propre : T-01 le vérifie | rien, **à faire en premier** | |
+| **T-00** | Base commune du projet A | aucune | `backend/projet_a/` (voir ci-dessous) et les lignes `include_router` de `backend/main.py` | aucun test propre : T-01 le vérifie | rien, **à faire en premier** | El Mehdi (fait, PR #8) |
+| **T-00b** | Erreurs dans la doc `/docs` | aucune | `backend/projet_a/errors.py` | aucun test : vérifier `/docs` | T-00 (voir les conseils plus bas) | |
 | **T-01** | Départements | `GET` `POST` `/departments`, `GET` `PUT` `/departments/{id}` | `backend/projet_a/departments.py` | `test_departments.py` (5, dont `test_crud_admin`, qui attend T-01b) | T-00 | |
 | **T-02** | Enseignants | `GET /teachers`, `GET` `PUT` `/teachers/{user_id}/profile`, `GET /teachers/{user_id}/service` | `backend/projet_a/teachers.py` | `test_teachers.py` (8) | T-00. Le test `test_bilan_de_service_hetd` a besoin de `POST /assignments` (T-04) | |
 | **T-03** | Vœux | `GET` `POST` `/wishes`, `PUT` `DELETE` `/wishes/{id}` | `backend/projet_a/wishes.py` | `test_wishes.py` (9, dont 2 qui attendent T-03b) | T-00 | |
@@ -112,9 +113,20 @@ Les autres tickets s'appuient dessus. Il faut donc s'y tenir.
     - les erreurs PostgreSQL (psycopg) : `UniqueViolation` → 409 `ALREADY_EXISTS` ; `ForeignKeyViolation` → 409 `IN_USE` ou 422 `VALIDATION_ERROR`, avec la même règle que `backend/main.py` ; `CheckViolation` → 422 `VALIDATION_ERROR`.
   - Les routes du dépôt commun (`/auth`, `/users`…) gardent leur format actuel.
 - **Un fichier par partie**, chacun avec `router = new_router(tags=[...])` et encore aucune route : `departments.py`, `teachers.py`, `wishes.py`, `assignments.py`, `coverage.py`, `generation.py`, plus `__init__.py`.
-- **`backend/main.py`** : seulement les 6 lignes `app.include_router(...)` qui branchent ces routeurs.
+- **`backend/main.py`** : seulement les 6 lignes `app.include_router(...)` qui branchent ces routeurs, et la ligne d'import qui va avec.
 - **Les rôles** : on réutilise `require_roles(...)` de `backend/security.py`. La règle « TEACHER (soi) » est vérifiée dans chaque route.
 - Les codes génériques ci-dessus ne sont pas encore dans le contrat : il faudra les y ajouter, en passant par le CHANGELOG.
+
+### Conseils pour T-01 à T-06 (relecture de T-00, 2026-12-28)
+
+T-00 est fait (PR #8). Son relecteur a relevé des pièges pour la suite. Les règles générales sont aussi dans la fiche du codeur (`.claude/agents/codeur.md`).
+
+- **Erreurs :** toujours `ApiError(status, code, message, details)`, jamais `HTTPException`. Sinon, un 409 sort avec le code de repli `ERROR`, qui n'est pas dans le contrat, et un 404 avec le message anglais `Not Found`.
+- **Routes :** seulement avec `@router.<méthode>`, sur le `router` du fichier. Une route d'un autre routeur garderait l'ancien format `{"detail"}`.
+- **Champs :** bornés dans Pydantic (`max_length` du contrat, plafond sur les heures). Seules 3 erreurs PostgreSQL sont converties : une valeur trop longue ou trop grande donnerait une erreur 500.
+- **T-04 :** vérifier soi-même que le volume existe, et lever `ApiError(404, "NOT_FOUND", …)`. `test_assignments.py` attend un 404 pour un volume inconnu, alors que la clé étrangère seule donnerait un 422.
+- **T-00b :** `new_router` ne déclare pas encore le schéma `Error` du contrat pour les réponses d'erreur. La doc `/docs` annonce donc encore l'ancien format 422 `{"detail": [...]}`. On le corrige une seule fois, dans `errors.py` : aucun ticket ne doit le faire de son côté.
+- **Contrat :** les codes génériques (`UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `IN_USE`, `VALIDATION_ERROR`, et le repli `ERROR`) sont à faire valider par le groupe 1, puis à ajouter au contrat en passant par le CHANGELOG (tâche T-GROUPE1).
 
 ## 4. Les tâches sans code de l'application
 
@@ -122,7 +134,7 @@ Les autres tickets s'appuient dessus. Il faut donc s'y tenir.
 | :--- | :--- | :--- | :--- |
 | **T-MESURE** | Script qui lit les transcripts d'un run : la session principale, et les sous-agents dans `~/.claude/projects/<projet>/<session>/subagents/agent-<id>.jsonl`. Il compte chaque réponse une seule fois (`message.id`) et remplit les tokens, le coût et la durée de `journal/taches.csv`. Ensuite, `journal/stats.py` | Sans lui, les colonnes de tokens restent vides. **Urgent :** Claude Code efface les transcripts au bout de 30 jours par défaut | |
 | **T-ALGO** | Concevoir l'algorithme de répartition sur papier : un glouton d'abord, puis une amélioration. Noter la complexité, les limites, les alternatives | Le cadrage l'exige du groupe (« absolument pas » exempté). À faire avant T-06 | |
-| **T-GROUPE1** | Faire valider par le groupe 1 les 7 opérations en attente et le nom de la route de génération (H-006 du CHANGELOG) | Sans accord, ces routes ne doivent pas être codées | |
+| **T-GROUPE1** | Faire valider par le groupe 1 les 7 opérations en attente, le nom de la route de génération (H-006 du CHANGELOG) et les codes d'erreur génériques de T-00 | Sans accord, ces routes ne doivent pas être codées | |
 | **T-CI** | GitHub Actions : lancer les 60 tests à chaque PR | Demandé par le Plan du projet | |
 | **T-ETAT-ART** | État de l'art des architectures agentiques, avec des sources | Attendu du groupe agentique par le cadrage | |
 | **T-RELECTURE** | Évaluer le code du groupe 1 | Demandé par le cadrage (« évaluer le code des autres ») | |

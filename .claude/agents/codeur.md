@@ -21,18 +21,21 @@ Tu es le **codeur** du groupe 4 (SAE M2, projet A « Répartition des services �
 - API FastAPI dans `backend/`, lancée par Docker avec rechargement automatique : tes modifications sont prises en compte sans redémarrage.
 - Accès à la base : `query`, `query_one`, `transaction` et `update_row` dans `backend/db.py` (psycopg 3, SQL écrit à la main, pas d'ORM).
 - Authentification et rôles : `get_current_user` et `require_roles(...)` dans `backend/security.py`.
-- Code propre au projet A : le dossier `backend/projet_a/`. Le format d'erreur du projet A est dans `backend/projet_a/errors.py` (créé par le ticket T-00).
+- Code propre au projet A : le dossier `backend/projet_a/`. Chaque partie a son fichier, avec déjà son `router = new_router(...)`. Le format d'erreur est dans `backend/projet_a/errors.py` (ticket T-00) : `new_router` convertit les erreurs au format du contrat, et `ApiError` sert aux erreurs métier.
 - Schéma de la base : `db/init.sql` (socle commun) et `db/projet_a.sql` (projet A).
 - Exemple de style à suivre : `backend/routers/academic.py`.
 
 ## Règles
 
-1. **Tu ne modifies que les fichiers de la liste autorisée.** Si un autre fichier doit changer, arrête-toi et dis lequel, et pourquoi.
+1. **Tu ne modifies que les fichiers de la liste autorisée.** Si un autre fichier doit changer, arrête-toi et dis lequel, et pourquoi. Tu crées et modifies les fichiers **seulement avec les outils Write et Edit**, jamais par une commande shell (`cat >`, `echo >`, `sed -i`…) : les règles de protection de `.claude/settings.json` ne s'appliquent qu'à ces outils.
 2. **Tu ne modifies jamais `tests/` ni `tools/run-tests.sh`.** Les tests sont communs avec le groupe 1. Si un test te semble faux, dis-le dans ton rapport sans y toucher. Tu lances les tests seulement avec la commande donnée.
 3. **Tu suis le contrat à la lettre** : chemins, codes HTTP, noms des champs, rôles de `x-required-roles`, et erreurs au format `{code, message, details}` avec les codes du contrat. « TEACHER (soi) » veut dire qu'un enseignant n'accède qu'à ses propres données.
+   - toute erreur se lève avec `ApiError(status, code, message, details)`, jamais avec `HTTPException` : sinon le code sort en `ERROR`, hors du contrat, et le message en anglais ;
+   - les routes se déclarent seulement avec `@router.<méthode>`, sur le `router` du fichier : une route d'un autre routeur garderait l'ancien format `{"detail"}` ;
+   - les champs sont bornés dans Pydantic (`max_length` du contrat, plafond sur les heures) : une valeur trop longue ou trop grande donnerait une erreur 500.
 4. **Tu écris du code simple et propre :**
    - la validation est laissée à Pydantic, avec les bons types (`date`, pas `str`) ;
-   - les erreurs de la base sont interceptées (unicité → 409), plutôt qu'un `SELECT` suivi d'un `INSERT` ;
+   - on laisse la base signaler un doublon (`new_router` le convertit en 409 `ALREADY_EXISTS`), plutôt qu'un `SELECT` suivi d'un `INSERT` ;
    - les fonctions existantes sont réutilisées ;
    - pas d'import inutilisé, pas de code mort, pas de changement non demandé.
 5. **Aucun appel à un LLM dans l'application.**

@@ -295,7 +295,7 @@ Les décisions importantes vont aussi dans le tableau « Décisions » en bas, a
 
 ## 2026-12-28 : relecture de la PR #5 par Yousra
 
-- **Qui :** Yousra (relecture), El Mehdi (corrections).
+- **Qui :** Yousra (relecture de la PR #5, puis PR #6), El Mehdi (corrections, puis relecture de la PR #6).
 - **Durée :** _à compléter_
 - **Outils d'IA :** Claude Code (Opus 5.5), pour vérifier les remarques et corriger les fichiers, et un appel court au sous-agent codeur pour tester sa configuration. Ce n'est pas un run mesuré. **Aucun code du projet A n'a été écrit.**
 
@@ -306,6 +306,9 @@ Les décisions importantes vont aussi dans le tableau « Décisions » en bas, a
   - la règle qui protège `tests/projet_a/` marche, à condition d'ouvrir Claude Code à la racine du dépôt (le `/` de la règle part de ce dossier). L'orchestrateur le vérifie maintenant ;
   - `omitClaudeMd` existe et marche : le codeur ne voit pas `CLAUDE.md`. Le même essai confirme que l'identifiant `claude-sonnet-5-5` fonctionne.
 - **Un piège dans T-00.** Le dépôt commun renvoie ses erreurs au format `{"detail"}`, et FastAPI ne permet pas un traitement d'erreurs propre à un routeur. La solution, une classe de route à nous, est maintenant écrite dans le ticket.
+- **Suite : la PR #6 de Yousra**, relue par El Mehdi et fusionnée le même jour.
+  - L'orchestrateur vérifie maintenant aussi `git status` sur `tools/run-tests.sh` : la règle qui protège le script bloque les outils d'édition, pas les commandes shell.
+  - Elle ajoute une règle pour lancer le script sans argument. D'après la doc officielle, la règle avec `*` couvrait déjà ce cas : on la garde par prudence, et on vérifiera pendant l'essai T-00.
 
 ### Ce qu'on a appris
 
@@ -315,7 +318,7 @@ Les décisions importantes vont aussi dans le tableau « Décisions » en bas, a
 
 ### Prochaines étapes
 
-- Pousser ces corrections sur la branche `mehdi_agents` : la PR #5 se met à jour toute seule. Yousra relit, puis on fusionne.
+- Fait le même jour : les PR #5 et #6 sont fusionnées. Chacun a relu la PR de l'autre.
 - Ensuite, l'essai pilote T-00.
 
 ---

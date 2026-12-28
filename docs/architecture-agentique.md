@@ -92,7 +92,7 @@ Définitions reprises de la grille de métriques :
 - **En v0.4, deux existent :** `codeur.md` (Sonnet 5.5) et `relecteur.md` (Opus 5.5, outils de lecture seulement). Le planificateur et le testeur ne sont pas encore créés : l'orchestrateur fait leur travail.
 - Les sous-agents démarrent sans `CLAUDE.md` (`omitClaudeMd: true`) : ils reçoivent leur entrée, plus quelques informations que Claude Code ajoute (derniers messages de l'humain, état Git, date). Testé le 2026-12-28 : le codeur ne voit pas `CLAUDE.md`.
 - Les tests communs sont protégés par une règle de `.claude/settings.json`, qui interdit `Edit(/tests/projet_a/**)`. Elle part du dossier où Claude Code est ouvert, donc la racine du dépôt. Elle ne couvre pas les commandes shell : l'orchestrateur vérifie aussi `git status tests/`.
-- Les tests se lancent par `tools/run-tests.sh`, la seule commande autorisée sans demande de permission. Le script n'accepte qu'un nom de fichier de tests, et les agents ne peuvent pas le modifier (relecture de Yousra, 2026-12-28).
+- Les tests se lancent par `tools/run-tests.sh`, la seule commande autorisée sans demande de permission. Le script n'accepte qu'un nom de fichier de tests. Une règle empêche les outils d'édition des agents de le modifier, et l'orchestrateur vérifie aussi `git status` sur ce script, car la règle ne couvre pas les commandes shell (relecture de Yousra et PR #6, 2026-12-28).
 - Un rôle en lecture seule ne reçoit pas les outils d'écriture.
 - La limite du testeur à son dossier se règle avec les permissions de Claude Code. À défaut, elle se vérifie sur le diff.
 

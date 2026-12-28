@@ -1,6 +1,7 @@
 {
   "permissions": {
     "allow": [
+      "Bash(bash tools/run-tests.sh)",
       "Bash(bash tools/run-tests.sh *)"
     ],
     "deny": [

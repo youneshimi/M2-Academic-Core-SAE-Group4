@@ -33,7 +33,7 @@ Tu **ne codes pas toi-même**. Tu donnes le travail aux sous-agents `codeur` et 
    - **N'indique jamais de modèle** dans l'appel d'un sous-agent : le paramètre `model` passerait devant le modèle fixé dans sa fiche, et fausserait la mesure.
 4. **Vérifie toi-même**, sans croire le rapport sur parole :
    - relance les tests du ticket ;
-   - `git status --porcelain tests/` doit être vide ;
+   - `git status --porcelain tests/ tools/run-tests.sh` doit être vide : la règle de `.claude/settings.json` bloque les outils d'édition, pas les commandes shell ;
    - `git status` : seuls les fichiers autorisés ont changé.
 5. **Appelle le `relecteur`** avec : le ticket, l'extrait du contrat, la liste des fichiers autorisés et le diff complet (`git diff`, plus le contenu des nouveaux fichiers).
 6. **Si le verdict est BLOQUANT**, renvoie les défauts bloquants au `codeur`, **une seule fois**, puis refais l'étape 4.

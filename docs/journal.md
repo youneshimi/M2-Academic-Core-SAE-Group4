@@ -321,6 +321,35 @@ Les décisions importantes vont aussi dans le tableau « Décisions » en bas, a
 - Fait le même jour : les PR #5 et #6 sont fusionnées. Chacun a relu la PR de l'autre.
 - Ensuite, l'essai pilote T-00.
 
+## 2026-12-28 (suite) : T-00, le premier ticket mesuré
+
+- **Qui :** El Mehdi, superviseur du run.
+- **Durée :** 35 minutes, du début du ticket à l'ouverture de la PR, dont 15 de préparation et de relecture (`journal/taches.csv`).
+- **Outils d'IA :** Claude Code. L'orchestrateur (Opus 5.5) a fait travailler le codeur (Sonnet 5.5) et le relecteur (Opus 5.5), dans une session à part (`ceaa689d-c7e8-472c-92b9-8a4e73b81285`). C'est le premier run mesuré du projet A.
+
+### Ce qui a été fait
+
+- **T-00, la base commune du projet A :** `backend/projet_a/errors.py` convertit toutes les erreurs du projet A au format du contrat `{code, message, details}`. Un routeur vide par partie est branché dans `backend/main.py` (6 lignes `include_router` et une ligne d'import). PR #8, fusionnée le même jour.
+- **Le run en chiffres :** les agents ont travaillé environ 17 minutes. 2 sous-agents, 1 boucle de correction, aucun fichier hors périmètre, aucune hallucination relevée. Estimation : 60 minutes ; temps réel : 35.
+- **Les tests :** T-00 n'a pas de tests à lui. Les 60 tests communs donnent le même résultat avant et après : 4 réussis, et 56 échecs attendus, car aucune route n'existe encore.
+- **Vérification indépendante**, dans une autre session : 11 cas d'erreur testés dans le conteneur de l'API (jeton absent ou invalide, données invalides, doublon, clé étrangère, contrainte, 404, `ApiError` avec des nombres décimaux). Tous sortent au format du contrat. Le cas 403 n'a pas pu être testé : la base n'avait pas d'utilisateur sans le rôle ADMIN. Les routes du socle gardent leur format `{"detail"}`.
+- **Suivi :** les conseils du relecteur sont passés dans la fiche du codeur et dans les tickets (section « Conseils pour T-01 à T-06 »), avec un nouveau petit ticket, T-00b.
+
+### Ce qu'on a appris
+
+- **Le relecteur a trouvé un vrai bug que les tests ne voyaient pas.** Une erreur métier contenant des heures (des nombres décimaux venus de la base) aurait renvoyé une erreur 500 au lieu d'une 409. Le codeur l'a corrigé en une boucle. C'est tout l'intérêt d'une relecture indépendante, sur un autre modèle que le codeur.
+- **Le codeur a écrit tous ses fichiers par une commande shell** (`cat > fichier`), pas avec l'outil d'écriture. Nos règles « interdit de modifier » ne voient que les outils d'édition : elles ne l'auraient pas arrêté. Il n'a touché que les fichiers autorisés, et le contrôle `git status` de l'orchestrateur restait en place. La fiche du codeur impose maintenant les outils Write et Edit.
+- **Les sous-agents reçoivent une copie des derniers messages de l'humain** à l'orchestrateur (voir la section précédente). Pendant le run, le superviseur n'a donc envoyé que la demande et ses réponses.
+- **Le temps réel (35 minutes) est bien en dessous de l'estimation (60 minutes).** Un seul ticket ne suffit pas pour conclure : à suivre sur les tickets suivants.
+- **La PR #8 a été fusionnée sans relecture d'un camarade sur GitHub**, alors que la règle du groupe le demande. Le code avait quand même été relu par le relecteur IA, par le superviseur et par la vérification indépendante. Une relecture par un camarade est à demander après coup.
+
+### Prochaines étapes
+
+- T-01 à T-05 et T-00b peuvent commencer : chacun choisit son ticket (colonne « Qui »).
+- Envoyer au groupe 1 les 7 routes en attente et les codes d'erreur génériques (T-GROUPE1).
+- T-MESURE : remplir les colonnes de tokens de la ligne T-00 avant que Claude Code efface l'historique, au bout de 30 jours.
+- Pendant un prochain run en mode normal, vérifier que `bash tools/run-tests.sh` se lance sans demande de permission.
+
 ---
 
 ## Décisions

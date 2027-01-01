@@ -135,7 +135,7 @@ T-00 est fait (PR #8). Son relecteur a relevé des pièges pour la suite. Les r�
 | **T-MESURE** | Script qui lit les transcripts d'un run : la session principale, et les sous-agents dans `~/.claude/projects/<projet>/<session>/subagents/agent-<id>.jsonl`. Il compte chaque réponse une seule fois (`message.id`) et remplit les tokens, le coût et la durée de `journal/taches.csv`. Ensuite, `journal/stats.py` | Sans lui, les colonnes de tokens restent vides. **Urgent :** Claude Code efface les transcripts au bout de 30 jours par défaut | |
 | **T-ALGO** | Concevoir l'algorithme de répartition sur papier : un glouton d'abord, puis une amélioration. Noter la complexité, les limites, les alternatives | Le cadrage l'exige du groupe (« absolument pas » exempté). À faire avant T-06 | |
 | **T-GROUPE1** | Faire valider par le groupe 1 les 7 opérations en attente, le nom de la route de génération (H-006 du CHANGELOG) et les codes d'erreur génériques de T-00 | Sans accord, ces routes ne doivent pas être codées | |
-| **T-CI** | GitHub Actions : lancer les 60 tests à chaque PR | Demandé par le Plan du projet | |
+| **T-CI** | GitHub Actions : lancer les 60 tests à chaque PR | Demandé par le Plan du projet | Yousra |
 | **T-ETAT-ART** | État de l'art des architectures agentiques, avec des sources | Attendu du groupe agentique par le cadrage | |
 | **T-RELECTURE** | Évaluer le code du groupe 1 | Demandé par le cadrage (« évaluer le code des autres ») | |
 | **T-JOURNAL** | Compléter les « à compléter » de `docs/journal.md` (surtout les durées) | Le journal sert au rapport | |

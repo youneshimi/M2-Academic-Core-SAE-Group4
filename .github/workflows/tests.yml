@@ -1,0 +1,47 @@
+# T-CI : lance les 60 tests communs du projet A à chaque PR et à chaque push sur main.
+# Même commande qu'en local (tools/run-tests.sh), puis comparaison avec
+# .github/echecs-attendus.txt : la CI est rouge seulement si quelque chose change.
+name: Tests du projet A
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Démarrer la base et l'API
+        run: docker compose up -d --build --wait db backend
+
+      - name: Attendre que l'API réponde
+        run: |
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8000/health && exit 0
+            sleep 2
+          done
+          echo "L'API ne répond pas"; docker compose logs backend; exit 1
+
+      - name: Lancer les 60 tests
+        run: |
+          set +e
+          bash tools/run-tests.sh 2>&1 | tee resultat-tests.txt
+          exit 0
+
+      - name: Comparer aux échecs attendus
+        run: python3 .github/verifier-tests.py resultat-tests.txt .github/echecs-attendus.txt
+
+      - name: Journal de l'API (si échec)
+        if: failure()
+        run: docker compose logs backend

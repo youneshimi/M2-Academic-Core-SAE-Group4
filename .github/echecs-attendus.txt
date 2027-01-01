@@ -1,0 +1,61 @@
+# Tests du projet A qui échouent EXPRÈS pour l'instant (T-CI).
+#
+# La CI lance les 60 tests de tests/projet_a/ à chaque PR, puis compare :
+# - un test qui échoue et qui n'est PAS dans cette liste  -> CI rouge (régression) ;
+# - un test de cette liste qui passe maintenant           -> CI rouge : retirer sa ligne.
+# Quand un ticket est fini, la PR du ticket retire donc ses lignes de ce fichier.
+#
+# Format : un test par ligne (fichier::test[paramètres]), puis le ticket en commentaire.
+# État relevé le 2027-01-02 sur main (après T-00 et T-04) : 20 passent, 40 échouent.
+
+# --- T-01 Départements (dont T-01b : DELETE, en attente du groupe 1) ---
+test_departments.py::test_liste_contient_le_departement            # T-01
+test_departments.py::test_crud_admin                               # T-01b
+test_departments.py::test_code_en_double_409                       # T-01
+test_departments.py::test_donnees_invalides_422                    # T-01
+test_access.py::test_sans_jeton_401[get-/departments]              # T-01
+test_access.py::test_role_insuffisant_403[manager-post-/departments-body4]  # T-01
+
+# --- T-02 Enseignants ---
+test_teachers.py::test_liste_filtree_par_departement               # T-02
+test_teachers.py::test_liste_inclut_enseignant_sans_profil         # T-02
+test_teachers.py::test_profil_upsert                               # T-02
+test_teachers.py::test_profil_statut_invalide_422                  # T-02
+test_teachers.py::test_profil_pour_non_enseignant_422              # T-02
+test_teachers.py::test_enseignant_lit_son_profil_mais_pas_celui_des_autres  # T-02
+test_teachers.py::test_bilan_de_service_hetd                       # T-02
+test_teachers.py::test_bilan_sans_annee_422                        # T-02
+test_access.py::test_sans_jeton_401[get-/teachers]                 # T-02
+test_access.py::test_role_insuffisant_403[teacher-get-/teachers-None]  # T-02
+
+# --- T-03 Vœux (dont T-03b : PUT /wishes/{id}/status, en attente du groupe 1) ---
+test_wishes.py::test_creation_pending_pour_soi                     # T-03
+test_wishes.py::test_doublon_409                                   # T-03
+test_wishes.py::test_heures_invalides_422                          # T-03
+test_wishes.py::test_enseignant_ne_voit_que_ses_voeux              # T-03
+test_wishes.py::test_gestionnaire_voit_tout                        # T-03
+test_wishes.py::test_modifier_le_voeu_d_un_autre_403               # T-03
+test_wishes.py::test_cycle_accepte_puis_verrouille                 # T-03b
+test_wishes.py::test_suppression_pending                           # T-03
+test_wishes.py::test_statut_invalide_422                           # T-03b
+test_access.py::test_sans_jeton_401[get-/wishes]                   # T-03
+test_access.py::test_role_insuffisant_403[student-get-/wishes-None]  # T-03
+
+# --- T-04b Dévalidation (en attente du groupe 1) ---
+test_assignments.py::test_devalidation_par_admin                   # T-04b
+test_access.py::test_role_insuffisant_403[manager-post-/assignments/unvalidate-body5]  # T-04b
+
+# --- T-05 Couverture (dont T-05b : GET /coverage, en attente du groupe 1) ---
+test_coverage.py::test_couverture_initiale                         # T-05
+test_coverage.py::test_couverture_apres_affectation                # T-05
+test_coverage.py::test_couverture_annuelle_only_uncovered          # T-05b
+test_coverage.py::test_couverture_reservee_au_gestionnaire         # T-05
+
+# --- T-06 Génération (routes en attente du groupe 1) ---
+test_generate.py::test_dry_run_par_defaut_n_ecrit_rien             # T-06
+test_generate.py::test_la_proposition_respecte_les_volumes         # T-06
+test_generate.py::test_ecriture_cree_des_drafts_algorithm          # T-06
+test_generate.py::test_run_dans_l_historique                       # T-06
+test_generate.py::test_algorithme_inconnu_422                      # T-06
+test_access.py::test_sans_jeton_401[get-/assignments/runs]         # T-06
+test_access.py::test_role_insuffisant_403[teacher-post-/assignments/generate-body2]  # T-06

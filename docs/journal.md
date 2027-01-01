@@ -42,7 +42,7 @@ Les décisions importantes vont aussi dans le tableau « Décisions » en bas, a
 ## 2026-11-20 : mise en commun du projet A (branche `yousra`)
 
 - **Qui :** Yousra Jamhour (commit `925c2f3`), avec les référents du groupe 4 : Mhand (data, DE) et Touil (API, DFS).
-- **Durée :** _à compléter_
+- **Durée :** environ 1 h 10 de session Claude Code, en trois fois : 30 minutes le 13 novembre, 25 le 19 et 15 le 20 (commit à 11 h 24). Mesuré avec les heures du transcript de la session ; le temps passé hors de la session (lecture, discussion) n'est pas compté.
 - **État :** fusionné dans `main` le 2026-12-02 à 10 h 35 par Yousra (PR #1, commit `2c0a709`). Le contenu fusionné est identique au commit `925c2f3`.
 
 ### Ce qui a été fait (d'après le commit)
@@ -64,7 +64,7 @@ Les décisions importantes vont aussi dans le tableau « Décisions » en bas, a
 
 ## 2026-12-02 : alignement des documents du groupe 4 sur les décisions communes
 
-- **Qui :** _à compléter_
+- **Qui :** El Mehdi (auteur du commit `b092936`, qui contient cette entrée)
 - **Durée :** _à compléter_
 - **Outils d'IA :** Claude Code, pour :
   - lire la branche `yousra` et les documents de métriques ;
@@ -108,7 +108,7 @@ Les décisions importantes vont aussi dans le tableau « Décisions » en bas, a
 
 ## 2026-12-02 (suite) : fusion de la PR #1
 
-- **Qui :** Yousra pour la fusion. _À compléter_ pour la récupération.
+- **Qui :** Yousra pour la fusion. El Mehdi pour la récupération (auteur du commit `b092936`, qui contient cette entrée).
 - **Durée :** _à compléter_
 - **Outils d'IA :** Claude Code, pour contrôler la fusion.
 
@@ -125,7 +125,7 @@ Les décisions importantes vont aussi dans le tableau « Décisions » en bas, a
 
 ## 2026-12-02 (suite) : état de départ des tests
 
-- **Qui :** _à compléter_. **Outils d'IA :** Claude Code.
+- **Qui :** El Mehdi (auteur du commit `b092936`, qui contient cette entrée). **Outils d'IA :** Claude Code.
 - **La base a été recréée** avec `docker compose down -v` puis `up`. Les tables du projet A (`departments`, `teacher_profiles`, `teacher_wishes`, `assignment_runs`, `service_assignments`) et les deux vues sont présentes.
 - **Les tests du projet A ont été lancés dans un conteneur jetable.** pytest et httpx y sont installés, rien n'est installé sur le poste :
   ```
@@ -296,7 +296,7 @@ Les décisions importantes vont aussi dans le tableau « Décisions » en bas, a
 ## 2026-12-28 : relecture de la PR #5 par Yousra
 
 - **Qui :** Yousra (relecture de la PR #5, puis PR #6), El Mehdi (corrections, puis relecture de la PR #6).
-- **Durée :** _à compléter_
+- **Durée :** Yousra : environ 50 minutes pour la relecture et la PR #6, de 14 h 50 à 15 h 42 (heures du transcript). El Mehdi : _à compléter_.
 - **Outils d'IA :** Claude Code (Opus 5.5), pour vérifier les remarques et corriger les fichiers, et un appel court au sous-agent codeur pour tester sa configuration. Ce n'est pas un run mesuré. **Aucun code du projet A n'a été écrit.**
 
 ### Ce que la relecture a trouvé
@@ -350,6 +350,62 @@ Les décisions importantes vont aussi dans le tableau « Décisions » en bas, a
 - T-MESURE : remplir les colonnes de tokens de la ligne T-00 avant que Claude Code efface l'historique, au bout de 30 jours.
 - Pendant un prochain run en mode normal, vérifier que `bash tools/run-tests.sh` se lance sans demande de permission.
 
+## 2026-12-28 (suite) : T-04, les affectations
+
+- **Qui :** Yousra, superviseure du run.
+- **Durée :** 25 minutes, du début du ticket (17 h 06) à l'ouverture de la PR, dont 15 de relecture (`journal/taches.csv`).
+- **Outils d'IA :** Claude Code. L'orchestrateur (Opus 5.5) a fait travailler le codeur (Sonnet 5.5) et le relecteur (Opus 5.5), dans une session à part (`325b33d9-d467-4a96-805a-59b45babe70b`). C'est le deuxième run mesuré.
+
+### Ce qui a été fait
+
+- **T-04 :** `GET` `POST` `/assignments`, `PUT` `DELETE` `/assignments/{id}` et `POST /assignments/validate`, dans `backend/projet_a/assignments.py` (258 lignes, seul fichier de code touché). PR #11, approuvée par El Mehdi et fusionnée le même jour.
+- **Le run en chiffres :** 11 minutes de travail des agents, 2 sous-agents, 1 boucle de correction, aucun fichier hors périmètre, aucune hallucination relevée. 2,55 millions de tokens, dont 2,38 relus depuis le cache : 2,00 $ en équivalent API (mesuré après coup par `journal/mesure.py`). Estimation : 70 minutes ; temps réel : 25.
+- **Les tests (`test_assignments.py`) :** 13 sur 14 au premier essai du codeur et à la fin. Le seul échec est attendu : `test_devalidation_par_admin` appelle `POST /assignments/unvalidate` (T-04b, en attente du groupe 1).
+- **Le relecteur a donné un verdict BLOQUANT**, avec 3 défauts, corrigés en une boucle :
+  - un groupe pouvait être affecté sans correspondre au volume : on pouvait ainsi dépasser le quota d'heures sans être bloqué ;
+  - `YEAR_VALIDATED` bloquait toute l'année, alors que la validation se fait par département. Le contrôle se fait maintenant par année et par département (à valider avec le groupe 1) ;
+  - `POST /assignments/validate` n'annonçait pas le format de sa réponse dans la doc.
+- **Restent 6 défauts non bloquants** (détail dans `docs/relectures/T-04-affectations.md`) : pas de verrou dans `/validate` quand deux requêtes arrivent en même temps, seuil de sur-service différent de la vue `v_teacher_service`, affectation possible d'un utilisateur qui n'est pas enseignant, format de l'audit pas uniforme, `DELETE` qui ne contrôle pas `YEAR_VALIDATED`, listes de valeurs absentes de la doc. Plus 10 points à faire valider par le groupe 1 (T-GROUPE1).
+
+### Ce qu'on a appris
+
+- **Un test qui passe avant le code n'est pas forcément bon signe.** `test_volume_inconnu_404` passait déjà : la route n'existait pas, donc l'API répondait 404 pour une autre raison. Les tests « d'erreur » peuvent passer par hasard tant que la route manque.
+- **Le relecteur a encore trouvé ce que les tests ne voyaient pas**, comme pour T-00 : les 3 défauts bloquants passaient les 13 tests. Deux tickets sur deux : la relecture indépendante sert vraiment.
+- **Le temps réel est encore bien en dessous de l'estimation** (25 minutes pour 70 ; T-00 : 35 pour 60). Deux tickets, même tendance : on surestime le temps quand l'agent code.
+- **VS Code joint tout seul le fichier ouvert au message.** `docs/metriques-groupe4.md` était ouvert : il a été envoyé avec « Fais le ticket T-04 », ce qui ajoute des tokens au run. Avant un run, fermer les fichiers ouverts.
+- **La colonne `prompts` dépend du moment où on la remplit.** Le journal dit 2, le transcript en compte 3 : le troisième est la réponse de l'humain avec les temps, envoyée après l'écriture de la ligne.
+
+### Prochaines étapes
+
+- T-04b quand le groupe 1 aura validé `POST /assignments/unvalidate`.
+- Faire valider par le groupe 1 la portée de `YEAR_VALIDATED` et les 10 points du rapport de relecture.
+
+## 2027-01-02 : T-MESURE et T-CI, la mesure et les tests automatiques
+
+- **Qui :** Yousra.
+- **Durée :** environ 35 minutes en tout, pour T-MESURE, T-CI et ce journal, de 0 h 07 à 0 h 40 (heures du transcript).
+- **Outils d'IA :** Claude Code (Opus 5.5), dans une session normale, sans l'orchestrateur : ces deux tâches ne touchent pas au code de l'application. Le code produit est marqué `IA: genere` dans les commits. Ce n'est pas un run mesuré.
+
+### Ce qui a été fait
+
+- **T-MESURE, `journal/mesure.py` (PR #12) :** le script lit le transcript d'un run et ceux de ses sous-agents, et remplit `tokens_entree`, `tokens_cache`, `tokens_sortie`, `cout_equiv_usd` et `duree_agent_s` dans `journal/taches.csv`. Il n'affiche jamais le texte des échanges. La ligne de T-04 est remplie. Celle de T-00 attend El Mehdi : le transcript est sur son poste.
+- **T-CI, GitHub Actions (PR #13) :** à chaque PR et à chaque push sur `main`, la CI démarre la base et l'API, puis lance les 60 tests avec la même commande qu'en local (`bash tools/run-tests.sh`). Premier run sur GitHub : 40 échecs, 20 réussites, en 23 secondes, et CI verte.
+- **La CI compare le résultat à une liste d'échecs attendus** (`.github/echecs-attendus.txt`) : aujourd'hui, 40 tests échouent exprès, parce que leurs tickets ne sont pas faits. La CI est rouge si un test hors liste échoue (régression), ou si un test de la liste passe (il faut retirer sa ligne). Chaque PR de ticket retire donc les lignes de ses tests.
+- **Le tableau des tickets :** T-04 marqué fait, T-MESURE et T-CI pris par Yousra.
+
+### Ce qu'on a appris
+
+- **Le coût n'est pas toujours dans le transcript.** `docs/metriques-groupe4.md` disait que Claude Code écrit son coût (lignes `cost-state`). Le transcript de T-04 n'en a aucune : elles n'apparaissent que dans certaines sessions. Le script calcule donc le coût avec le tarif de l'API. Vérifié sur une session qui a une ligne `cost-state` : même coût au centième de centime. La grille de métriques est corrigée.
+- **Compter chaque réponse une seule fois change beaucoup le résultat.** Sur T-04, additionner toutes les lignes donne 104 091 tokens de sortie au lieu de 40 969 : 2,5 fois trop.
+- **Un outil de contrôle se teste sur une vraie sortie.** Le premier essai du comparateur de la CI sur un vrai run a échoué : avec l'option `-q`, pytest écrit sa dernière ligne sans les `===` attendus. Corrigé avant la PR, puis testé sur 4 cas (normal, régression, test réparé, pytest pas lancé).
+- **Une CI qui tolère des échecs crée un nouveau risque :** un agent pourrait « réparer » une CI rouge en ajoutant un test à la liste des échecs attendus. Proposé dans la PR #13, à décider en groupe : protéger `.github/` comme `tests/projet_a/`.
+
+### Prochaines étapes
+
+- El Mehdi : lancer `python journal/mesure.py ceaa689d-c7e8-472c-92b9-8a4e73b81285 --ecrire` pour la ligne de T-00, avant l'effacement du transcript (vers le 27 janvier).
+- Décider en groupe de la protection de `.github/`.
+- Écrire `journal/stats.py` quand le journal aura plus de lignes.
+
 ---
 
 ## Décisions
@@ -360,5 +416,7 @@ Les décisions importantes vont aussi dans le tableau « Décisions » en bas, a
 | _à dater_ (grille de métriques) | Une tâche = une route du contrat = un ticket = une PR. Un sprint = les dates du tableau GitHub Projects | Une unité de mesure commune avec les autres groupes | n/a |
 | 2026-12-04 (accepté par le prof, signalé le 2026-12-27 ; **à valider** en groupe) | Claude Code, avec l'abonnement Claude Pro, orchestre des sous-agents. Modèle de référence : Opus 5.5 (`claude-opus-5-5`), fixé le 2026-12-27 | _À compléter par le groupe._ Faits constatés : le serveur local ne démarre plus sur le poste de référence, et le modèle local a montré ses limites en phase 1 | L'outillage local de la phase 1, arrêté |
 | 2026-12-27 (**à valider** en groupe) | Architecture v0.4 : l'orchestrateur (Opus 5.5) fait travailler un codeur (Sonnet 5.5) et un relecteur (Opus 5.5, lecture seule). Une session et un ticket par membre | Le moins de sous-agents possible pour commencer, comme prévu par la section 10 de l'architecture : moins de tokens, une mesure plus simple. Le relecteur tourne sur un autre modèle que le codeur, et il trouve ce que les tests ne voient pas (phase 1 : 9 tests sur 9, mais 5 défauts) | Les 4 sous-agents dès maintenant (le testeur n'a presque plus de rôle, les 60 tests communs existent déjà) ; une seule session sans sous-agent (pas de relecture indépendante) |
+| 2027-01-02 (**à valider** en groupe) | La CI compare les résultats à une liste d'échecs attendus (`.github/echecs-attendus.txt`) au lieu d'exiger 60 tests verts | 40 tests échouent exprès tant que leurs tickets ne sont pas faits : une CI toujours rouge ne servirait à rien. La liste rend visible toute régression, et tout test réparé | Exiger 60 tests verts (toujours rouge) ; ne lancer que les tests des tickets finis (un test réparé pourrait recasser sans qu'on le voie) |
+| 2027-01-02 | Le coût en équivalent API est calculé par `journal/mesure.py` avec le tarif de l'API, pas lu dans le transcript | Les lignes `cost-state` manquent dans certains transcripts (T-04). Le calcul donne le même résultat que Claude Code quand elles existent | Lire seulement `cost-state` (coût vide pour T-04) |
 
 **Note :** les décisions de la phase 1 et leurs alternatives écartées sont dans `docs/phase1-bilan.md`, section 6. La décision du 2026-12-04 les remplace.
